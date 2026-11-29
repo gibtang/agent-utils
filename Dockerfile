@@ -7,7 +7,7 @@
 FROM node:22-alpine AS deps
 WORKDIR /app
 # --ignore-scripts skips postinstall (e.g. husky) which fails with no .git in image.
-COPY package.json package-lock.json* ./
+COPY .npmrc package.json package-lock.json* ./
 RUN npm install --ignore-scripts
 
 # ---- 2. Build ----
@@ -49,7 +49,7 @@ RUN npm run build
 # ---- 3. Production deps ----
 FROM node:22-alpine AS prod-deps
 WORKDIR /app
-COPY package.json package-lock.json* ./
+COPY .npmrc package.json package-lock.json* ./
 RUN npm install --omit=dev --ignore-scripts && npm cache clean --force
 
 # ---- 4. Runtime ----
