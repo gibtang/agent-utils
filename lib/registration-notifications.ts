@@ -3,10 +3,10 @@
  * or Telegram provider must never make a completed registration fail.
  *
  * All configuration is read at send time from server-only environment variables:
- * RESEND_API_KEY, RESEND_FROM_EMAIL, TELEGRAM_REGISTRATION_BOT_TOKEN, and
+ * AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, SES_FROM_EMAIL, TELEGRAM_REGISTRATION_BOT_TOKEN, and
  * TELEGRAM_REGISTRATION_CHAT_ID.
  */
-import { sendRawEmail, type ResendSendResult } from '@/lib/v2/email';
+import { sendRawEmail, type SesSendResult } from '@/lib/v2/email';
 
 export interface RegistrationNotificationInput {
   email: string;
@@ -66,7 +66,7 @@ export async function sendTelegramRegistrationAlert(input: RegistrationNotificat
 
 /** Send the welcome email and internal alert concurrently; never throws. */
 export async function notifyFreeRegistration(input: RegistrationNotificationInput): Promise<{
-  email: ResendSendResult;
+  email: SesSendResult;
   telegram: TelegramSendResult;
 }> {
   const [emailResult, telegramResult] = await Promise.allSettled([
