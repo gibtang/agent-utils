@@ -268,7 +268,7 @@ export async function applyConfessionResolution(
 
 /**
  * Notification tick: find due pending jobs, atomically claim each via
- * `pending → sending`, and send via Resend. Only the winner of the conditional
+ * `pending → sending`, and send via SES. Only the winner of the conditional
  * update sends — tick retries are idempotent and never duplicate.
  */
 export async function processConfessionNotifications(opts: { now?: Date; limit?: number } = {}): Promise<{

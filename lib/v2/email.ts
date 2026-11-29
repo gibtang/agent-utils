@@ -1,47 +1,48 @@
 /**
- * AgentUtils v2 — email delivery (Resend).
+ * AgentUtils v2 — email delivery (AWS SES v2).
  *
- * Thin, fail-soft wrapper. Resend is the only email provider; RESEND_API_KEY
- * and RESEND_FROM_EMAIL must be set in the deployment environment. A missing
- * key returns `{ ok: false, error: 'NOT_CONFIGURED' }` so callers (the tick
- * engine) can record a failed attempt without throwing — Confession creation
- * never depends on email being available.
+ * Thin, fail-soft wrapper. SES is the only email provider; AWS_ACCESS_KEY_ID
+ * and AWS_SECRET_ACCESS_KEY must be set in the deployment environment
+ * (AWS_REGION defaults to eu-north-1). Missing credentials return
+ * `{ ok: false, error: 'NOT_CONFIGURED' }` so callers (the tick engine) can
+ * record a failed attempt without throwing — Confession creation never
+ * depends on email being available.
  *
- * The SDK is imported lazily inside getResend() so a missing/uninstalled
- * `resend` package (e.g. local dev without the key) does not crash module load.
+ * The client is lazily constructed inside getSesClient() so a missing config
+ * (e.g. local dev without credentials) does not crash module load, and so the
+ * @aws-sdk/client-sesv2 bundle stays out of cold paths until first use.
  */
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import type { ConfessionUrgency } from '@/models/v2/Confession';
 
-export interface ResendSendResult {
+export interface SesSendResult {
   ok: boolean;
   messageId?: string;
   error?: string;
   status?: number;
 }
 
-type ResendClient = { emails: { send: (args: unknown) => Promise<unknown> } };
+const REGION = process.env.AWS_REGION || 'eu-north-1';
 
-let cachedClient: ResendClient | null = null;
-let cachedKey = '';
+let cachedClient: SESv2Client | null = null;
 
-/** Lazily build the Resend client. Returns null if not configured. */
-export function getResend(): { client: { emails: { send: (args: unknown) => Promise<unknown> } } } | null {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return null;
-  if (cachedClient && cachedKey === apiKey) {
-    return { client: cachedClient as { emails: { send: (args: unknown) => Promise<unknown> } } };
+/** Lazily build the SESv2 client. Returns null if not configured. */
+export function getSesClient(): SESv2Client | null {
+  const keyId = process.env.AWS_ACCESS_KEY_ID;
+  const secret = process.env.AWS_SECRET_ACCESS_KEY;
+  if (!keyId || !secret) return null;
+  if (!cachedClient) {
+    cachedClient = new SESv2Client({
+      region: REGION,
+      credentials: { accessKeyId: keyId, secretAccessKey: secret },
+    });
   }
-  // Lazy import so the module loads even without `resend` installed.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { Resend } = require('resend') as { Resend: new (k: string) => { emails: { send: (args: unknown) => Promise<unknown> } } };
-  cachedClient = new Resend(apiKey);
-  cachedKey = apiKey;
-  return { client: cachedClient };
+  return cachedClient;
 }
 
-/** Verified sender (`RESEND_FROM_EMAIL`). */
+/** Verified sender (`EMAIL_FROM`, falling back to the verified a2z-soft.co identity). */
 export function fromEmail(): string {
-  return process.env.RESEND_FROM_EMAIL || 'AgentUtils <admin@a2z-soft.co>';
+  return process.env.EMAIL_FROM || 'AgentUtils <admin@a2z-soft.co>';
 }
 
 function urgencyLabel(u: ConfessionUrgency): string {
@@ -103,9 +104,23 @@ function escapeHtml(s: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export interface ConfessionEmailResult extends ResendSendResult {
+export interface ConfessionEmailResult extends SesSendResult {
   html: string;
   subject: string;
+}
+
+interface AwsErrorShape {
+  name?: string;
+  message?: string;
+  $metadata?: { httpStatusCode?: number };
+}
+
+function describeAwsError(e: unknown): string {
+  if (e instanceof Error) {
+    const aws = e as Error & AwsErrorShape;
+    return aws.name ?? e.message;
+  }
+  return 'UNKNOWN';
 }
 
 /**
@@ -113,22 +128,26 @@ export interface ConfessionEmailResult extends ResendSendResult {
  * send the stable snapshot stored on the NotificationJob (so retries send
  * byte-identical content, including the original embedded reviewer token).
  */
-export async function sendRawEmail(args: { to: string; subject: string; html: string }): Promise<ResendSendResult> {
-  const r = getResend();
-  if (!r) return { ok: false, error: 'NOT_CONFIGURED' };
+export async function sendRawEmail(args: { to: string; subject: string; html: string }): Promise<SesSendResult> {
+  const client = getSesClient();
+  if (!client) return { ok: false, error: 'NOT_CONFIGURED' };
   try {
-    const res = (await r.client.emails.send({
-      from: fromEmail(),
-      to: args.to,
-      subject: args.subject,
-      html: args.html,
-    })) as { id?: string; error?: { message?: string; name?: string } };
-    if (res && typeof res === 'object' && 'error' in res && res.error) {
-      return { ok: false, error: res.error.message ?? res.error.name ?? 'RESEND_ERROR' };
-    }
-    return { ok: true, messageId: (res as { id?: string })?.id };
+    const res = await client.send(new SendEmailCommand({
+      FromEmailAddress: fromEmail(),
+      Destination: { ToAddresses: [args.to] },
+      ReplyToAddresses: [fromEmail()],
+      Content: {
+        Simple: {
+          Subject: { Data: args.subject, Charset: 'UTF-8' },
+          Body: {
+            Html: { Data: args.html, Charset: 'UTF-8' },
+          },
+        },
+      },
+    }));
+    return { ok: true, messageId: res?.MessageId };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'UNKNOWN' };
+    return { ok: false, error: describeAwsError(e) };
   }
 }
 
@@ -140,22 +159,26 @@ export async function sendConfessionEmail(input: ConfessionEmailInput): Promise<
       : `Review requested: ${input.title}`;
   const html = renderConfessionEmailHtml(input);
 
-  const r = getResend();
-  if (!r) {
+  const client = getSesClient();
+  if (!client) {
     return { ok: false, error: 'NOT_CONFIGURED', html, subject };
   }
   try {
-    const res = (await r.client.emails.send({
-      from: fromEmail(),
-      to: input.to,
-      subject,
-      html,
-    })) as { id?: string; error?: { message?: string; name?: string } };
-    if (res && typeof res === 'object' && 'error' in res && res.error) {
-      return { ok: false, error: res.error.message ?? res.error.name ?? 'RESEND_ERROR', html, subject };
-    }
-    return { ok: true, messageId: (res as { id?: string })?.id, html, subject };
+    const res = await client.send(new SendEmailCommand({
+      FromEmailAddress: fromEmail(),
+      Destination: { ToAddresses: [input.to] },
+      ReplyToAddresses: [fromEmail()],
+      Content: {
+        Simple: {
+          Subject: { Data: subject, Charset: 'UTF-8' },
+          Body: {
+            Html: { Data: html, Charset: 'UTF-8' },
+          },
+        },
+      },
+    }));
+    return { ok: true, messageId: res?.MessageId, html, subject };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'UNKNOWN', html, subject };
+    return { ok: false, error: describeAwsError(e), html, subject };
   }
 }
