@@ -172,16 +172,48 @@ export interface NextRunsError {
   error: string;
 }
 
+/** Wall-clock timestamp in minutes since the Unix epoch (the wall time read as if it were UTC). */
+function wallAbsMinutes(wall: WallClock): number {
+  return Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute) / 60000;
+}
+
+/** Does the expression match this absolute wall minute, with its own date? */
+function cronMatchesWallMinute(fields: CronFields, absMin: number): boolean {
+  const d = new Date(absMin * 60000);
+  return cronMatches(fields, {
+    minute: d.getUTCMinutes(),
+    hour: d.getUTCHours(),
+    dom: d.getUTCDate(),
+    month: d.getUTCMonth() + 1,
+    dow: d.getUTCDay(),
+  });
+}
+
+/**
+ * First real instant in (lo, hi] whose wall clock is at or after `target`
+ * (wall minutes since epoch). Precondition: lo renders before `target` and hi
+ * renders at or after it; used to locate the end of a spring-forward gap.
+ */
+function firstInstantAtOrAfterWall(lo: number, hi: number, target: number, fmt: Intl.DateTimeFormat): number {
+  while (hi - lo > 60000) {
+    const mid = lo + Math.floor((hi - lo) / (2 * 60000)) * 60000;
+    if (wallAbsMinutes(wallClock(new Date(mid), fmt)) >= target) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
 /**
  * Next `count` (default 5) times the expression fires, on or after `from`
  * (default now), interpreted in `tz` (default UTC). Bounded search: gives up
  * after five years without a full schedule.
  *
- * DST semantics match Vixie cron: a run scheduled inside a spring-forward gap
- * (a wall clock time that does not exist) is skipped for that day — the
- * iteration walks real instants, so no instant ever renders the missing wall
- * time. During the fall-back repeated hour a wall time occurs twice and the
- * schedule fires twice, also as Vixie cron does.
+ * DST semantics: a run scheduled inside a spring-forward gap (a wall clock
+ * time that does not exist, e.g. 02:30 on the night Berlin loses an hour)
+ * fires once, at the end of the gap — the first real instant at or after the
+ * scheduled wall time — the way Vixie cron runs the job when it catches up
+ * after the transition. During the fall-back repeated hour a wall time occurs
+ * twice and the schedule fires twice, also as Vixie cron does.
  */
 export function nextRuns(
   expr: string,
@@ -202,25 +234,72 @@ export function nextRuns(
   const end = cursor.getTime() + 5 * 366 * 24 * 3600 * 1000;
 
   const runs: string[] = [];
+  // Wall clock of the previously visited instant, for spring-forward detection.
+  let prevAt = 0;
+  let prevWall: WallClock | null = null;
   while (cursor.getTime() < end && runs.length < count) {
     const wall = wallClock(cursor, fmt);
+
+    // Spring-forward gap: real time advanced N minutes but the wall clock
+    // jumped further, so the wall minutes immediately before the new wall
+    // time never existed (e.g. 02:00-02:59 on the night Berlin loses an
+    // hour). A schedule matching any of them fires once, at the end of the
+    // gap — the first real instant at or after the scheduled wall time —
+    // like Vixie cron running the job when it catches up after the
+    // transition. Fall-back repeats need no special handling: the walk
+    // visits both real instants, and each renders the same wall time.
+    if (prevWall) {
+      const realDelta = (cursor.getTime() - prevAt) / 60000;
+      const wallDelta = wallAbsMinutes(wall) - wallAbsMinutes(prevWall);
+      if (wallDelta > realDelta && wallDelta - realDelta <= 1440) {
+        const gapSize = wallDelta - realDelta;
+        const gapEnd = wallAbsMinutes(wall);
+        let matched = -1;
+        for (let m = gapEnd - gapSize; m < gapEnd; m++) {
+          if (cronMatchesWallMinute(fields, m)) {
+            matched = m;
+            break;
+          }
+        }
+        if (matched >= 0) {
+          const at = firstInstantAtOrAfterWall(prevAt, cursor.getTime(), matched, fmt);
+          const atWall = wallClock(new Date(at), fmt);
+          runs.push(isoWithOffset(new Date(at), atWall.offsetMs));
+          if (runs.length >= count) break;
+          // Re-evaluate the gap-end minute itself: it may match too.
+          prevAt = at;
+          prevWall = atWall;
+          cursor = new Date(at);
+          continue;
+        }
+      }
+    }
+
     if (!cronMatches(fields, { minute: wall.minute, hour: wall.hour, dom: wall.day, month: wall.month, dow: wall.dow })) {
       // Coarse skipping: if the wall hour cannot match, jump to the next
       // wall hour; if the wall day cannot match, jump to the next wall day.
       if (!matchPart(fields.hour, wall.hour, 0)) {
+        prevAt = cursor.getTime();
+        prevWall = wall;
         cursor = new Date(cursor.getTime() + (60 - wall.minute) * 60000);
         continue;
       }
       const dayOk =
         cronMatches({ ...fields, minute: '*', hour: '*' }, { minute: 0, hour: 0, dom: wall.day, month: wall.month, dow: wall.dow });
       if (!dayOk) {
+        prevAt = cursor.getTime();
+        prevWall = wall;
         cursor = new Date(cursor.getTime() + (24 - wall.hour) * 3600000 - wall.minute * 60000);
         continue;
       }
+      prevAt = cursor.getTime();
+      prevWall = wall;
       cursor = new Date(cursor.getTime() + 60000);
       continue;
     }
     runs.push(isoWithOffset(cursor, wall.offsetMs));
+    prevAt = cursor.getTime();
+    prevWall = wall;
     cursor = new Date(cursor.getTime() + 60000);
   }
   if (runs.length === 0) return { ok: false, error: 'This schedule never fires within the next five years.' };

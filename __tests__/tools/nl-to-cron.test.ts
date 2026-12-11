@@ -215,6 +215,53 @@ describe('nextRuns', () => {
     }
   });
 
+  it('runs schedules inside a spring-forward gap at the end of the gap', () => {
+    // Europe/Berlin 2026: 02:00 CET -> 03:00 CEST on Sun Mar 29, so wall
+    // times 02:00-02:59 do not exist that night. The scheduled run fires
+    // once, at the gap end (as Vixie cron does when it catches up), and the
+    // schedule resumes normally the next day.
+    const r = nextRuns('30 2 * * *', { from: new Date('2026-03-29T00:00:00+01:00'), tz: 'Europe/Berlin', count: 3 });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.runs[0]).toBe('2026-03-29T03:00:00+02:00');
+      expect(r.runs[1]).toBe('2026-03-30T02:30:00+02:00');
+      expect(r.runs).toHaveLength(3);
+    }
+  });
+
+  it('fires a gap-start schedule at the gap end exactly once', () => {
+    // 02:00 is the first nonexistent wall minute; 03:00 the first real one.
+    const r = nextRuns('0 2 * * *', { from: new Date('2026-03-29T00:00:00+01:00'), tz: 'Europe/Berlin', count: 2 });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.runs[0]).toBe('2026-03-29T03:00:00+02:00');
+      expect(r.runs[1]).toBe('2026-03-30T02:00:00+02:00');
+    }
+  });
+
+  it('leaves post-transition times on a spring-forward day untouched', () => {
+    // 03:30 exists on Mar 29 (CEST); it must render at its own time, not be
+    // pulled into gap handling.
+    const r = nextRuns('30 3 * * *', { from: new Date('2026-03-29T00:00:00+01:00'), tz: 'Europe/Berlin', count: 2 });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.runs[0]).toBe('2026-03-29T03:30:00+02:00');
+      expect(r.runs[1]).toBe('2026-03-30T03:30:00+02:00');
+    }
+  });
+
+  it('fires twice during a fall-back repeated hour', () => {
+    // Europe/Berlin 2026: 03:00 CEST -> 02:00 CET on Sun Oct 25, so wall
+    // times 02:00-02:59 occur twice that night, first at +02:00 then +01:00.
+    const r = nextRuns('30 2 * * *', { from: new Date('2026-10-24T22:00:01Z'), tz: 'Europe/Berlin', count: 4 });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.runs[0]).toBe('2026-10-25T02:30:00+02:00');
+      expect(r.runs[1]).toBe('2026-10-25T02:30:00+01:00');
+      expect(r.runs[2]).toBe('2026-10-26T02:30:00+01:00');
+    }
+  });
+
   it('matches either dom or dow when both are restricted (Vixie cron)', () => {
     // Midnight on the 1st OR on Mondays: from Fri 2026-12-11 the next matches
     // are Mon 14 (dow) and Tue 1 Jan (dom).
