@@ -6,7 +6,11 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/', '/v1/'],
+        // /h/ and /c/ are magic-link views carrying per-link tokens in the URL
+        // (/h/{id}?t=… handoffs, /c/{id}?t=… confession review). They are also
+        // noindex at the page level — robots.txt is a second layer, not the
+        // only one.
+        disallow: ['/api/', '/v1/', '/h/', '/c/'],
       },
       { userAgent: 'GPTBot', allow: '/' },
       { userAgent: 'ChatGPT-User', allow: '/' },

@@ -194,15 +194,36 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
               Write the agent decision before the side effect, then append the result with the same run label. Reviewers can
               reconstruct what happened from server timestamps without trusting client clocks or scattered application logs.
             </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3 text-sm">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 text-sm">
               <Link href="/docs/audit-log" className="rounded-md border border-zinc-700 p-3 text-zinc-200 hover:border-zinc-500">
                 Read the audit-log API guide →
+              </Link>
+              <Link href="/verify" className="rounded-md border border-zinc-700 p-3 text-zinc-200 hover:border-zinc-500">
+                Verify an audit trail — free →
               </Link>
               <Link href="/tools/checkpoint" className="rounded-md border border-zinc-700 p-3 text-zinc-200 hover:border-zinc-500">
                 Gate risky actions with checkpoints →
               </Link>
               <Link href="/tools/dlq" className="rounded-md border border-zinc-700 p-3 text-zinc-200 hover:border-zinc-500">
                 Trace failed runs with a DLQ →
+              </Link>
+            </div>
+          </section>
+        )}
+
+        {slug === 'scheduler' && (
+          <section className="mt-12 rounded-lg border border-zinc-800 bg-zinc-950/60 p-6">
+            <h2 className="text-2xl font-semibold mb-3">Turn a schedule into something that actually runs</h2>
+            <p className="text-zinc-300 leading-relaxed">
+              Build the cron expression from plain English with the free cron builder, then use the Scheduler for the
+              callback itself — retries and DLQ fallback included.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 text-sm">
+              <Link href="/tools/cron-builder" className="rounded-md border border-zinc-700 p-3 text-zinc-200 hover:border-zinc-500">
+                Build a cron expression — free →
+              </Link>
+              <Link href="/docs/scheduler" className="rounded-md border border-zinc-700 p-3 text-zinc-200 hover:border-zinc-500">
+                Read the scheduler guide →
               </Link>
             </div>
           </section>
