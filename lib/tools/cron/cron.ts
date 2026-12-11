@@ -85,7 +85,12 @@ function matchPart(part: string, value: number, floor: number): boolean {
     return value === n || (range === '7' && value === 0); // dow: 7 == Sunday
   }
   const [a, b] = range.split('-').map(Number);
-  if (value < a || value > b) return false;
+  if (value < a || value > b) {
+    // dow: 7 is an alias for Sunday, which the calendar renders as 0 — a
+    // range ending at 7 (e.g. "5-7" = Fri–Sun) must still match Sunday.
+    if (b === 7 && value === 0) return (7 - a) % step === 0;
+    return false;
+  }
   return (value - a) % step === 0;
 }
 
@@ -171,6 +176,12 @@ export interface NextRunsError {
  * Next `count` (default 5) times the expression fires, on or after `from`
  * (default now), interpreted in `tz` (default UTC). Bounded search: gives up
  * after five years without a full schedule.
+ *
+ * DST semantics match Vixie cron: a run scheduled inside a spring-forward gap
+ * (a wall clock time that does not exist) is skipped for that day — the
+ * iteration walks real instants, so no instant ever renders the missing wall
+ * time. During the fall-back repeated hour a wall time occurs twice and the
+ * schedule fires twice, also as Vixie cron does.
  */
 export function nextRuns(
   expr: string,

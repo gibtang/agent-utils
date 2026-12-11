@@ -5,7 +5,7 @@
  * endpoint /verify/chain — the same shared chain module the audit write path
  * uses — and renders a human-readable result with the chain timeline.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 
 interface VerifyProblem {
@@ -57,6 +57,18 @@ export default function VerifyChain() {
   const [result, setResult] = useState<VerifyResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
+
+  // The ?chain= deep-link prefills the textarea once; then remove it from the
+  // address bar so the full segment does not persist in history, shares, or
+  // refreshes. The segment never travels back to the server in a GET URL —
+  // verification POSTs the body.
+  useEffect(() => {
+    if (searchParams.get('chain') !== null && typeof window !== 'undefined') {
+      window.history.replaceState(null, '', '/verify');
+    }
+    // Runs once on mount; searchParams is read only for the initial prefill.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function verify() {
     setBusy(true);

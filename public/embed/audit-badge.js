@@ -5,7 +5,10 @@
  * the public /verify page. Optional attributes on the <script> tag:
  *   data-text    — custom label (default: "Audit trail verified by AgentUtils")
  *   data-target  — id of the element to mount into (default: right before the script tag)
- *   data-chain   — urlencoded JSON segment to prefill verification on /verify
+ * The badge deliberately does NOT accept the audit segment (no data-chain):
+ * a full segment in a link URL would sit in browser history, shares, and the
+ * verifier's own access logs. Visitors paste the segment on /verify, where it
+ * travels in a POST body.
  * All attribute values are inserted with textContent / attribute assignment —
  * never HTML interpolation — so page-controlled values cannot inject markup.
  */
@@ -17,9 +20,7 @@
   if (!script) return;
 
   var link = document.createElement('a');
-  var chain = script.getAttribute('data-chain');
-  var href = chain ? BASE_URL + '?chain=' + encodeURIComponent(chain) : BASE_URL;
-  link.href = href;
+  link.href = BASE_URL;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   link.setAttribute('aria-label', 'Verify this audit trail on AgentUtils');

@@ -115,9 +115,33 @@ export async function verifyChainSegment(
   let firstInvalid: number | null = null;
   let previousHash: string | null = null;
 
-  for (let i = 0; i < entries.length; i++) {
-    const raw = entries[i] as Record<string, unknown>;
-    const auditId = typeof raw?.audit_id === 'string' ? raw.audit_id : null;
+  // The audit API serializes the entry id as `id` (serialize() in
+  // app/v1/audit/[[...id]]/route.ts), while the hash contract names it
+  // `audit_id`. Accept either so a pasted API response verifies as-is.
+  // List exports default to descending order (newest first); reorder a
+  // descending paste into chain order so verification does not fail on
+  // export order rather than on the chain itself. Ascending and mixed
+  // segments keep their given order.
+  const rows = entries as unknown[];
+  const times = rows.map((row) => {
+    const ts = (row as Record<string, unknown> | null)?.timestamp;
+    if (typeof ts !== 'string') return Number.NaN;
+    const parsed = Date.parse(ts);
+    return Number.isNaN(parsed) ? Number.NaN : parsed;
+  });
+  const comparable = times.every((t) => !Number.isNaN(t));
+  const descending = comparable && times.length > 1 && times.every((t, i) => i === 0 || t <= times[i - 1]);
+  const ascending = comparable && times.length > 1 && times.every((t, i) => i === 0 || t >= times[i - 1]);
+  const ordered = descending && !ascending ? [...rows].reverse() : rows;
+
+  for (let i = 0; i < ordered.length; i++) {
+    const raw = ordered[i] as Record<string, unknown>;
+    const auditId =
+      typeof raw.audit_id === 'string' && raw.audit_id.length > 0
+        ? raw.audit_id
+        : typeof raw.id === 'string' && raw.id.length > 0
+          ? raw.id
+          : null;
 
     if (typeof raw !== 'object' || raw === null) {
       problems.push({ index: i, audit_id: auditId, reason: 'Entry is not an object.' });
@@ -127,7 +151,7 @@ export async function verifyChainSegment(
     }
 
     const required: Array<[string, unknown]> = [
-      ['audit_id', raw.audit_id],
+      ['audit_id', auditId],
       ['agent_id', raw.agent_id],
       ['action', raw.action],
       ['timestamp', raw.timestamp],
@@ -135,7 +159,17 @@ export async function verifyChainSegment(
     ];
     const missing = required.filter(([, v]) => typeof v !== 'string' || (v as string).length === 0).map(([k]) => k);
     if (missing.length > 0) {
-      problems.push({ index: i, audit_id: auditId, reason: `Missing required field(s): ${missing.join(', ')}.` });
+      // Rows written before chain hashing went live serialize `chain_hash:
+      // null` (serialize() in the audit route). Name that case instead of a
+      // generic missing-field error.
+      const legacyOnly = missing.length === 1 && missing[0] === 'chain_hash' && raw.chain_hash == null;
+      problems.push({
+        index: i,
+        audit_id: auditId,
+        reason: legacyOnly
+          ? 'This entry was written before chain hashing went live (chain_hash is null) and cannot be chain-verified. Start the segment at the first chained entry, or re-export after the legacy backfill.'
+          : `Missing required field(s): ${missing.join(', ')}.`,
+      });
       timeline.push({ audit_id: auditId ?? '(unknown)', action: String(raw.action ?? ''), timestamp: String(raw.timestamp ?? ''), valid: false });
       if (firstInvalid === null) firstInvalid = i;
       break;
@@ -149,7 +183,7 @@ export async function verifyChainSegment(
 
     const strOrNull = (v: unknown): string | null => (typeof v === 'string' ? v : null);
     const entry: AuditChainEntry = {
-      audit_id: String(raw.audit_id),
+      audit_id: auditId as string,
       agent_id: String(raw.agent_id),
       action: String(raw.action),
       resource_type: strOrNull(raw.resource_type),

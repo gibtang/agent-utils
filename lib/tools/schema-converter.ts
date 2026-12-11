@@ -28,10 +28,16 @@ export const DIALECT_LABELS: Record<Dialect, string> = {
 
 /** Keys Gemini functionDeclarations do not support (OpenAPI 3.0 subset only). */
 const GEMINI_UNSUPPORTED = [
-  '$schema', '$id', '$ref', '$defs', 'definitions', 'definitions:',
-  'additionalProperties', 'patternProperties', 'unevaluatedProperties',
+  '$schema', '$id', '$anchor', '$ref', '$defs', '$comment', '$dynamicRef', '$dynamicAnchor',
+  'definitions', 'definitions:',
+  'additionalProperties', 'patternProperties', 'unevaluatedProperties', 'propertyNames',
   'oneOf', 'anyOf', 'allOf', 'not', 'if', 'then', 'else',
   'dependentRequired', 'dependentSchemas',
+  'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf',
+  'minProperties', 'maxProperties', 'uniqueItems',
+  'contains', 'prefixItems', 'minContains', 'maxContains',
+  'const', 'default', 'examples', 'example', 'title',
+  'contentEncoding', 'contentMediaType',
 ] as const;
 
 export interface NormalTool {
@@ -203,6 +209,23 @@ export function sanitizeForGemini(parameters: Record<string, unknown> | null, wa
       if ((GEMINI_UNSUPPORTED as readonly string[]).includes(key)) continue;
       if (key === 'type' && typeof value === 'string') {
         out[key] = value.toLowerCase();
+        continue;
+      }
+      // JSON Schema type arrays ("type": ["string", "null"]) are not valid
+      // OpenAPI/Gemini: emit the single non-null type plus `nullable: true`.
+      if (key === 'type' && Array.isArray(value)) {
+        const nonNull = value.filter((t) => t !== 'null').map(String);
+        const nullable = nonNull.length !== value.length;
+        if (nonNull.length === 0) {
+          warnings.push('Gemini cannot express a "null"-only type; emitted nullable string.');
+          out.type = 'string';
+        } else {
+          if (nonNull.length > 1) {
+            warnings.push(`Gemini does not support multiple types (${nonNull.join(', ')}); kept "${nonNull[0]}".`);
+          }
+          out.type = nonNull[0].toLowerCase();
+        }
+        if (nullable) out.nullable = true;
         continue;
       }
       out[key] = strip(value);

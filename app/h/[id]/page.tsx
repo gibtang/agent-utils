@@ -4,11 +4,20 @@ import { viewHandoffForForm } from '@/lib/handoff/service';
 
 export const dynamic = 'force-dynamic';
 
-// /h/{id}?t=… is a credential-handoff view — the token in the URL must never
-// be crawlable or canonicalized to "/" by the root layout's robots default.
-export const metadata: Metadata = {
-  robots: { index: false, follow: false },
-};
+// /h/{id}?t=… is a credential-handoff view — the token in the URL is the
+// only auth, so this surface has a deliberate two-layer policy:
+//   1. robots.txt disallows /h/ for every crawler group (app/robots.ts);
+//   2. this page is noindex/nofollow, with a route-specific canonical that
+//      deliberately drops the ?t= query — the root layout defaults every
+//      page's canonical to "/", and letting a tokenized URL consolidate
+//      onto (or be recorded as) any canonical is unacceptable.
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  return {
+    robots: { index: false, follow: false },
+    alternates: { canonical: `/h/${id}` },
+  };
+}
 
 const unavailable = <main><p>This link is no longer available.</p></main>;
 

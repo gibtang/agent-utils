@@ -10,7 +10,7 @@ export const dynamic = 'force-static';
 export const metadata: Metadata = {
   title: 'Verify an Audit Trail — Free, No Signup | AgentUtils',
   description:
-    'Paste an AgentUtils audit segment and verify its tamper-evident hash chain in the browser. No API key, no signup. Embed the "Audit trail verified by AgentUtils" badge on your own site.',
+    'Paste an AgentUtils audit segment and the public verifier recomputes its tamper-evident hash chain — the segment travels in a POST body and is not stored. No API key, no signup. Embed the "Audit trail verified by AgentUtils" badge on your own site.',
   alternates: { canonical: 'https://www.agent-utils.com/verify' },
   openGraph: {
     title: 'Verify an Audit Trail — Free, No Signup | AgentUtils',
@@ -59,8 +59,9 @@ export default function VerifyPage() {
           <p className="text-sm text-zinc-500 mb-2">🔍 Free verification — no signup, no API key</p>
           <h1 className="text-4xl md:text-5xl font-bold tracking-tight leading-tight">Verify an AI-agent audit trail</h1>
           <p className="mt-4 text-lg text-zinc-400 max-w-2xl">
-            Every AgentUtils audit entry is hashed onto a tamper-evident chain. Paste a segment below and this page
-            recomputes every hash and linkage — the same code path the API uses — and shows the chain timeline.
+            Every AgentUtils audit entry is hashed onto a tamper-evident chain. Paste a segment below and the public
+            verifier recomputes every hash and linkage — the same code path the API uses — and shows the chain timeline.
+            Your segment travels in a POST request body and is never stored.
           </p>
         </header>
 
@@ -76,11 +77,14 @@ export default function VerifyPage() {
             tampering is detectable by anyone holding the exported segment. Verify it here, or call the public endpoint yourself:
           </p>
           <pre className="mt-4 rounded-lg border border-zinc-800 bg-zinc-900 p-4 text-sm leading-relaxed overflow-x-auto text-zinc-300">
-            <code>{`curl -G "https://www.agent-utils.com/verify/chain" \\
-  --data-urlencode "chain=\$(cat segment.json)"`}</code>
+            <code>{`curl -X POST "https://www.agent-utils.com/verify/chain" \\
+  -H "content-type: application/json" \\
+  -d @segment.json`}</code>
           </pre>
           <p className="mt-3 text-sm text-zinc-500">
-            Export a segment with <code>GET /v1/audit</code> (every entry includes <code>chain_hash</code> and <code>prev_chain_hash</code>) — see the{' '}
+            Use the POST body for real segments — a GET query string would leak them into access logs and browser
+            history. Export a segment with <code>GET /v1/audit</code> (every entry includes <code>chain_hash</code> and{' '}
+            <code>prev_chain_hash</code>) — see the{' '}
             <Link href="/docs/audit-log" className="text-emerald-400 hover:text-emerald-300">audit-log docs</Link>.
           </p>
         </section>
@@ -95,9 +99,10 @@ export default function VerifyPage() {
             <code>{embedSnippet}</code>
           </pre>
           <p className="mt-3 text-sm text-zinc-500">
-            Optional attributes: <code>data-text</code> (custom label), <code>data-target</code> (element id to mount into),{' '}
-            <code>data-chain</code> (urlencoded segment to deep-link straight into verification). The script is a single
-            self-contained file, under 10 KB, no network calls of its own.
+            Optional attributes: <code>data-text</code> (custom label) and <code>data-target</code> (element id to mount
+            into). The badge links here without carrying your audit segment in the URL — visitors paste it on /verify,
+            where it stays in a POST body. The script is a single self-contained file, under 10 KB, no network calls of
+            its own.
           </p>
         </section>
 

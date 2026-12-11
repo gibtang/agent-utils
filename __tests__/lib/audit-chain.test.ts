@@ -145,6 +145,35 @@ describe('verifyChainSegment', () => {
     expect(r.valid).toBe(false);
     expect(r.problems[0].reason).toContain('exceeds');
   });
+
+  it('accepts the API wire shape, which serializes `id` instead of `audit_id`', async () => {
+    const chained = await buildChain([{ ...base }]);
+    const wire = chained.map(({ audit_id, ...rest }) => ({ ...rest, id: audit_id }));
+    const r = await verifyChainSegment(wire);
+    expect(r.valid).toBe(true);
+    expect(r.checked).toBe(1);
+    expect(r.timeline[0].audit_id).toBe(base.audit_id);
+  });
+
+  it('reorders a descending (newest-first) export before verifying', async () => {
+    const asc = await buildChain([
+      { ...base, audit_id: 'log_a', timestamp: '2026-12-11T10:00:00.000Z' },
+      { ...base, audit_id: 'log_b', timestamp: '2026-12-11T11:00:00.000Z' },
+    ]);
+    const desc = [...asc].reverse();
+    const r = await verifyChainSegment(desc);
+    expect(r.valid).toBe(true);
+    expect(r.checked).toBe(2);
+    expect(r.timeline.map((t) => t.audit_id)).toEqual(['log_a', 'log_b']);
+  });
+
+  it('names a pre-chain legacy row instead of a generic missing field', async () => {
+    const legacy = { ...base, chain_hash: null, prev_chain_hash: null };
+    const r = await verifyChainSegment([legacy]);
+    expect(r.valid).toBe(false);
+    expect(r.problems[0].reason).toContain('before chain hashing');
+    expect(r.problems[0].audit_id).toBe(base.audit_id);
+  });
 });
 
 describe('parseSegment', () => {

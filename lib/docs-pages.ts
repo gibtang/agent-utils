@@ -111,9 +111,9 @@ export const toolDocPages: ToolDocPage[] = [
     verifySection: {
       title: 'Public verification & the embeddable badge',
       body:
-        'Every entry is hashed onto a tamper-evident chain: chain_hash = SHA-256(entry content + the previous entry\'s chain_hash), chaining from a public genesis value. Entries include chain_hash and prev_chain_hash, so anyone holding an exported segment can verify it on the free /verify page or via the public endpoint — no key, and the path is crawlable (not under /api/ or /v1/). Show the claim on your own product with the badge script; it renders locally and deep-links to verification.',
+        'Every entry is hashed onto a tamper-evident chain: chain_hash = SHA-256(entry content + the previous entry\'s chain_hash), chaining from a public genesis value. Entries include chain_hash and prev_chain_hash, so anyone holding an exported segment can verify it on the free /verify page or via the public endpoint — no key, and the path is crawlable (not under /api/ or /v1/). Send real segments in a POST body, not a GET query string: query strings leak into access logs, browser history, and Referer headers. Entries written before the chain went live have chain_hash: null and cannot be chain-verified — start a segment at your tenant\'s first chained entry. A one-time backfill can chain those legacy rows (walk entries in ascending timestamp order, computing prevChainHash/chainHash per the genesis rule); until it runs, new entries chain onto the newest chained entry. Show the claim on your own product with the badge script; it renders locally and deep-links to verification.',
       endpointExample:
-        `curl -G "https://www.agent-utils.com/verify/chain" \\\n  --data-urlencode "chain=\$(cat segment.json)"`,
+        `curl -X POST "https://www.agent-utils.com/verify/chain" \\\n  -H "content-type: application/json" \\\n  -d @segment.json`,
       embedSnippet:
         `<script\n  src="https://www.agent-utils.com/embed/audit-badge.js"\n  data-text="Audit trail verified by AgentUtils"\n  async\n></script>`,
     },

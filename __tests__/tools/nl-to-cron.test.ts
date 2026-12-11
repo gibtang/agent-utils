@@ -80,6 +80,25 @@ describe('NL-to-cron corpus (30 phrases)', () => {
       expect(r.warnings.some((w) => w.includes('EITHER'))).toBe(true);
     }
   });
+
+  it('anchors hour steps at the window start instead of dropping the step', () => {
+    const r = parseNaturalCron('every 3 hours from 9am to 5pm');
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.expr).toBe('0 9-17/3 * * *');
+      expect(r.explanation).toContain('every 3 hours');
+      expect(r.explanation).toContain('between hours 9 and 17');
+    }
+  });
+
+  it('treats a trailing "in <month>" as a month, not a timezone', () => {
+    const r = parseNaturalCron('every day at 9am in December');
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.expr).toBe('0 9 * 12 *');
+      expect(r.tz).toBe(null);
+    }
+  });
 });
 
 describe('explicit errors instead of guessed schedules', () => {
@@ -111,6 +130,25 @@ describe('cron expression parsing', () => {
   it('accepts standard 5-field syntax', () => {
     expect(parseCronExpression('*/5 9-17 1,15 * 1-5').ok).toBe(true);
     expect(parseCronExpression('0 0 * * 7').ok).toBe(true); // 7 == Sunday
+  });
+
+  it('matches Sunday inside dow ranges that end at 7', () => {
+    // Anchor: 2026-12-11 is a Friday. "5-7" = Fri, Sat, and Sunday (7 == 0).
+    const friToSun = nextRuns('0 9 * * 5-7', { from: new Date('2026-12-11T00:00:01Z'), tz: 'UTC', count: 4 });
+    expect(friToSun.ok).toBe(true);
+    if (friToSun.ok) {
+      expect(friToSun.runs.map((r) => r.slice(0, 10))).toEqual([
+        '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-18',
+      ]);
+    }
+    // Mon–Sun ("1-7") must include Sunday as well.
+    const monToSun = nextRuns('0 0 * * 1-7', { from: new Date('2026-12-11T00:00:01Z'), tz: 'UTC', count: 4 });
+    expect(monToSun.ok).toBe(true);
+    if (monToSun.ok) {
+      expect(monToSun.runs.map((r) => r.slice(0, 10))).toEqual([
+        '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15',
+      ]);
+    }
   });
 
   it('rejects malformed expressions', () => {

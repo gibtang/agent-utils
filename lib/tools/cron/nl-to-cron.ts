@@ -81,6 +81,9 @@ function extractTimezone(text: string): { text: string; tz: string | null; error
   const match = explicit ?? bare;
   if (!match) return { text, tz: null, error: null };
   const candidate = match[1];
+  // "every day at 9am in December" — "in <month>" is a month phrase, not a
+  // timezone; leave the text for extractMonth instead of erroring.
+  if (explicit && MONTHS.includes(candidate)) return { text, tz: null, error: null };
   const rest = text.slice(0, match.index).trim().replace(/,$/, '');
   const mapped = TZ_ALIASES[candidate];
   if (mapped) return { text: rest, tz: mapped, error: null };
@@ -261,7 +264,10 @@ function buildSchedule(text: string, time: ParsedTime | null, step: number | nul
   }
   if (step !== null && unit === 'hour') {
     schedule.minute = window ? String(window.start.minute) : time ? String(time.minute) : '0';
-    schedule.hour = window ? `${window.start.hour}-${window.end.hour}` : `*/${step}`;
+    // Anchor hour steps at the window's start hour: "every 3 hours from 9am
+    // to 5pm" fires at 9, 12, 15 — not every hour in the range. A plain
+    // range would drop the step entirely.
+    schedule.hour = window ? `${window.start.hour}-${window.end.hour}/${step}` : `*/${step}`;
     return schedule;
   }
   if (time) {
@@ -299,13 +305,15 @@ function buildSchedule(text: string, time: ParsedTime | null, step: number | nul
 
 function buildExplanation(schedule: Schedule, tz: string | null, domDowWarning: string | null): string {
   const pieces: string[] = [];
+  const hourStepMatch = schedule.hour.match(/^(\d+)-(\d+)\/(\d+)$/);
   if (schedule.minute.startsWith('*/')) pieces.push(`every ${schedule.minute.slice(2)} minutes`);
   else if (schedule.hour.startsWith('*/')) pieces.push(`every ${schedule.hour.slice(2)} hours`);
+  else if (hourStepMatch) pieces.push(`every ${hourStepMatch[3]} hours`);
   else if (schedule.minute === '*' && schedule.hour === '*') pieces.push('every minute');
   else if (schedule.hour === '*') pieces.push(`at minute ${schedule.minute} past every hour`);
   else pieces.push(`at ${pad2(Number(schedule.hour))}:${pad2(Number(schedule.minute))}`);
 
-  if (schedule.hour.includes('-') && schedule.hour !== '*') pieces.push(`between hours ${schedule.hour.replace('-', ' and ')} (24h)`);
+  if (schedule.hour.includes('-') && schedule.hour !== '*') pieces.push(`between hours ${schedule.hour.replace(/\/\d+$/, '').replace('-', ' and ')} (24h)`);
   if (schedule.dow !== '*') {
     const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     if (schedule.dow === '1-5') pieces.push('on weekdays (Mon–Fri)');

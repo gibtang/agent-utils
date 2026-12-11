@@ -50,9 +50,22 @@ export const POST = createRoute({ agentKey: true, idempotent: 'POST /v1/audit' }
   const auditId = resourceId('log_');
 
   // Tamper-evident chain (#36): hash this entry onto the tenant's chain.
+  // Legacy rows written before chain hashing have `chainHash: null` — they
+  // are not chainable, so they must not become this entry's predecessor.
+  // Without the filter, a legacy row newer than the chained head would make
+  // this entry chain from genesis and fork the tenant chain (two entries
+  // sharing a predecessor the verifier cannot reconcile). Migration: run a
+  // one-time backfill that walks each tenant's entries in ascending
+  // timestamp/_id order, setting prevChainHash/chainHash per lib/audit/chain
+  // (genesis first); until it runs, verification of any segment containing a
+  // legacy row stops there with a named problem, and new writes continue the
+  // chain from the newest chained entry.
   // Concurrent writers can share a predecessor (fork); /verify surfaces that
   // as a linkage break rather than hiding it.
-  const previous = await AuditLog.findOne({ tenantId: ctx.resolved.tenantId }, { chainHash: 1 })
+  const previous = await AuditLog.findOne(
+    { tenantId: ctx.resolved.tenantId, chainHash: { $ne: null } },
+    { chainHash: 1 },
+  )
     .sort({ timestamp: -1, _id: -1 })
     .lean();
   const prevChainHash = previous?.chainHash ?? GENESIS_HASH;

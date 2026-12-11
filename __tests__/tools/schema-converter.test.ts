@@ -141,6 +141,50 @@ describe('emission shapes', () => {
     expect(gemini.properties.alerts.items.type).toBe('string');
   });
 
+  it('converts JSON Schema type arrays to type + nullable for Gemini', () => {
+    const tool = {
+      name: 'set_status',
+      description: 'Set a status.',
+      parameters: {
+        type: 'object',
+        properties: {
+          status: { type: ['string', 'null'], description: 'New status or null to clear.' },
+          level: { type: ['integer', 'string', 'null'] },
+        },
+      },
+    };
+    const r = ok(convertToolSchema(JSON.stringify({ tools: [tool] })));
+    const params = JSON.parse(r.outputs.gemini).functionDeclarations[0].parameters;
+    expect(params.properties.status).toEqual({ description: 'New status or null to clear.', type: 'string', nullable: true });
+    expect(params.properties.level.type).toBe('integer');
+    expect(params.properties.level.nullable).toBe(true);
+    expect(r.warnings.some((w) => w.includes('multiple types'))).toBe(true);
+  });
+
+  it('strips the full set of Gemini-unsupported JSON Schema keywords', () => {
+    const tool = {
+      name: 'f',
+      description: 'd',
+      parameters: {
+        type: 'object',
+        properties: {
+          v: { type: 'number', exclusiveMinimum: 0, multipleOf: 2, default: 4, title: 'v' },
+        },
+        minProperties: 1,
+        maxProperties: 5,
+        patternProperties: { '^x$': { type: 'string' } },
+      },
+    };
+    const r = ok(convertToolSchema(JSON.stringify({ tools: [tool] })));
+    const gemini = JSON.parse(r.outputs.gemini).functionDeclarations[0].parameters;
+    const text = JSON.stringify(gemini);
+    for (const key of ['exclusiveMinimum', 'multipleOf', 'default', 'title', 'minProperties', 'maxProperties', 'patternProperties']) {
+      expect(text).not.toContain(key);
+      expect(r.warnings.some((w) => w.includes(`"${key}"`))).toBe(true);
+    }
+    expect(gemini.properties.v.type).toBe('number');
+  });
+
   it('repairs slightly malformed JSON input', () => {
     const r = ok(convertToolSchema("{'tools': [{'name': 'x', 'input_schema': {'type': 'object'}}] }"));
     expect(r.inputDialect).toBe('anthropic');
