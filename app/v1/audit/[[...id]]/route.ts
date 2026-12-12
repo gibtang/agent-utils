@@ -13,6 +13,7 @@ import { resourceId } from '@/lib/v2/ids';
 import AuditLog, { type IAuditLog } from '@/models/v2/AuditLog';
 import { quotaFor } from '@/lib/v2/quota';
 import { encodeCursor, decodeCursor, clampLimit } from '@/lib/v2/pagination';
+import { computeEntryHash, GENESIS_HASH } from '@/lib/audit/chain';
 
 const ACTION_RE = /^[a-z0-9][a-z0-9._-]{0,127}$/i;
 const PAYLOAD_MAX = 10 * 1024;
@@ -48,6 +49,40 @@ export const POST = createRoute({ agentKey: true, idempotent: 'POST /v1/audit' }
   const expiresAt = new Date(now.getTime() + retentionDays * 86400_000);
   const auditId = resourceId('log_');
 
+  // Tamper-evident chain (#36): hash this entry onto the tenant's chain.
+  // Legacy rows written before chain hashing have `chainHash: null` — they
+  // are not chainable, so they must not become this entry's predecessor.
+  // Without the filter, a legacy row newer than the chained head would make
+  // this entry chain from genesis and fork the tenant chain (two entries
+  // sharing a predecessor the verifier cannot reconcile). Migration: run a
+  // one-time backfill that walks each tenant's entries in ascending
+  // timestamp/_id order, setting prevChainHash/chainHash per lib/audit/chain
+  // (genesis first); until it runs, verification of any segment containing a
+  // legacy row stops there with a named problem, and new writes continue the
+  // chain from the newest chained entry.
+  // Concurrent writers can share a predecessor (fork); /verify surfaces that
+  // as a linkage break rather than hiding it.
+  const previous = await AuditLog.findOne(
+    { tenantId: ctx.resolved.tenantId, chainHash: { $ne: null } },
+    { chainHash: 1 },
+  )
+    .sort({ timestamp: -1, _id: -1 })
+    .lean();
+  const prevChainHash = previous?.chainHash ?? GENESIS_HASH;
+  const timestampIso = now.toISOString();
+  const chainHash = await computeEntryHash({
+    audit_id: auditId,
+    agent_id: agentIdOf(ctx.resolved),
+    action,
+    resource_type: body.resource_type ?? null,
+    resource_id: body.resource_id ?? null,
+    payload: body.payload ?? null,
+    metadata: body.metadata ?? null,
+    timestamp: timestampIso,
+    request_id: ctx.requestId || null,
+    prev_chain_hash: prevChainHash,
+  });
+
   try {
     await AuditLog.create({
       auditId,
@@ -60,6 +95,8 @@ export const POST = createRoute({ agentKey: true, idempotent: 'POST /v1/audit' }
       metadata: body.metadata ?? null,
       timestamp: now,
       requestId: ctx.requestId || null,
+      chainHash,
+      prevChainHash,
       expiresAt,
     });
   } catch (e) {
@@ -78,6 +115,8 @@ export const POST = createRoute({ agentKey: true, idempotent: 'POST /v1/audit' }
       agent_id: agentIdOf(ctx.resolved),
       action,
       timestamp: now.toISOString(),
+      chain_hash: chainHash,
+      prev_chain_hash: prevChainHash,
     },
   };
 });
@@ -144,5 +183,7 @@ function serialize(e: IAuditLog) {
     metadata: e.metadata ?? null,
     timestamp: e.timestamp instanceof Date ? e.timestamp.toISOString() : e.timestamp,
     request_id: e.requestId ?? null,
+    chain_hash: e.chainHash ?? null,
+    prev_chain_hash: e.prevChainHash ?? null,
   };
 }

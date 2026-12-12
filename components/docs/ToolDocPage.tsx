@@ -186,6 +186,28 @@ export default function ToolDocPageView({ page }: { page: ToolDocPage }) {
         </ul>
       </section>
 
+      {page.verifySection && (
+        <section className="mt-10">
+          <h2 className="text-xl font-semibold text-zinc-50">{page.verifySection.title}</h2>
+          <p className="mt-3 leading-relaxed text-zinc-300">{page.verifySection.body}</p>
+          <p className="mt-4 text-sm text-zinc-400">Public verification endpoint (no key):</p>
+          <pre className="mt-2 overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950 p-4 text-sm leading-relaxed text-zinc-300">
+            <code>{page.verifySection.endpointExample}</code>
+          </pre>
+          <p className="mt-4 text-sm text-zinc-400">
+            Embeddable badge — renders an &quot;Audit trail verified by AgentUtils&quot; link on your own site:
+          </p>
+          <pre className="mt-2 overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950 p-4 text-sm leading-relaxed text-zinc-300">
+            <code>{page.verifySection.embedSnippet}</code>
+          </pre>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link href="/verify" className="rounded-md border border-zinc-700 px-4 py-2 text-sm text-zinc-200 hover:border-zinc-500">
+              Try the verifier →
+            </Link>
+          </div>
+        </section>
+      )}
+
       <section className="mt-10">
         <h2 className="text-xl font-semibold text-zinc-50">Frequently asked questions</h2>
         <div className="mt-3 space-y-3">

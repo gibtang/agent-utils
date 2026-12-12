@@ -5,6 +5,7 @@
  * isolation is verified at the actual query layer — mocks cannot prove MT-001..010.
  */
 import '../helpers/mongodb'; // boots MongoMemoryServer + connects mongoose
+import { NextRequest } from 'next/server';
 import Tenant from '@/models/v2/Tenant';
 import Agent from '@/models/v2/Agent';
 import ApiCredential from '@/models/v2/ApiCredential';
@@ -83,21 +84,25 @@ export async function getTenantCallbackSecret(tenantId: string): Promise<string>
   return (t as { callbackSecret?: string } | null)?.callbackSecret ?? '';
 }
 
-/** Build a NextRequest-like object for calling route handlers directly. */
+/** Build a real NextRequest for calling route handlers directly. */
 export function makeReq(
   method: string,
   path: string,
   opts: { body?: unknown; headers?: Record<string, string> } = {},
 ) {
   const url = new URL(`https://api.agentutils.io${path}`);
-  const init: RequestInit & { method: string; headers: Record<string, string> } = {
+  // No `signal` in the init type: Next's RequestInit narrows it to
+  // `AbortSignal | undefined`, and tests never pass one.
+  const init: { method: string; headers: Record<string, string>; body?: string } = {
     method,
     headers: { 'content-type': 'application/json', ...(opts.headers ?? {}) },
   };
   if (opts.body !== undefined && method !== 'GET') {
     init.body = JSON.stringify(opts.body);
   }
-  return new Request(url, init) as unknown as import('next/server').NextRequest;
+  // Must be a real NextRequest: route middleware code reads request.cookies
+  // (analytics consent), which a plain Request does not carry.
+  return new NextRequest(url, init);
 }
 
 export async function call(

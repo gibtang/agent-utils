@@ -17,6 +17,10 @@ export interface IAuditLog extends Document {
   metadata: unknown;
   timestamp: Date;
   requestId: string | null;
+  /** SHA-256 over the entry content plus prevChainHash — tamper-evident chain (#36). */
+  chainHash: string | null;
+  /** Previous entry's chainHash (tenant-level; genesis = 64 zeros). */
+  prevChainHash: string | null;
   expiresAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -34,6 +38,8 @@ const AuditLogSchema = new Schema<IAuditLog>(
     metadata: { type: Schema.Types.Mixed, default: null },
     timestamp: { type: Date, required: true, index: true },
     requestId: { type: String, default: null },
+    chainHash: { type: String, default: null },
+    prevChainHash: { type: String, default: null },
     expiresAt: { type: Date, required: true },
   },
   { timestamps: true },

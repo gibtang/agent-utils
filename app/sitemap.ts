@@ -37,6 +37,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE_URL}/tools`, lastModified: LAST_MOD, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE_URL}/docs`, lastModified: LAST_MOD, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${BASE_URL}/human-in-the-loop`, lastModified: LAST_MOD, changeFrequency: 'weekly', priority: 0.7 },
+    { url: `${BASE_URL}/tools/converter`, lastModified: LAST_MOD, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${BASE_URL}/tools/cron-builder`, lastModified: LAST_MOD, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${BASE_URL}/verify`, lastModified: LAST_MOD, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${BASE_URL}/terms`, lastModified: LAST_MOD, changeFrequency: 'monthly', priority: 0.3 },
     { url: `${BASE_URL}/privacy`, lastModified: LAST_MOD, changeFrequency: 'monthly', priority: 0.3 },
     // Auth pages excluded — not content pages, dilute sitemap quality

@@ -81,6 +81,44 @@ export default function ToolsPage() {
           ))}
         </div>
 
+        <section className="mt-16">
+          <h2 className="text-2xl font-semibold">Free no-signup tools</h2>
+          <p className="mt-2 text-sm text-zinc-500">Interactive utilities that run in your browser — no API key.</p>
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[
+              {
+                href: '/tools/converter',
+                icon: '🔧',
+                name: 'Tool Schema Converter',
+                tagline: 'Convert tool definitions between OpenAI, Anthropic, Gemini, and MCP.',
+              },
+              {
+                href: '/tools/cron-builder',
+                icon: '⏰',
+                name: 'Cron Builder',
+                tagline: 'Plain English → cron expression, next 5 run times, crontab line.',
+              },
+              {
+                href: '/verify',
+                icon: '🔍',
+                name: 'Audit Verifier',
+                tagline: 'Verify a tamper-evident audit chain segment — no key needed.',
+              },
+            ].map((tool) => (
+              <Link
+                key={tool.href}
+                href={tool.href}
+                className="rounded-xl border border-zinc-800 p-6 hover:border-zinc-600 transition-colors block group"
+              >
+                <div className="text-3xl mb-3">{tool.icon}</div>
+                <h3 className="text-xl font-semibold text-zinc-100 group-hover:text-white">{tool.name}</h3>
+                <p className="mt-2 text-sm text-zinc-400">{tool.tagline}</p>
+                <p className="mt-4 text-xs text-zinc-600 font-mono">no API key required</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+
         <div className="mt-16 text-center">
           <Link
             href="/docs/v2"
