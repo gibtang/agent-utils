@@ -211,6 +211,43 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
           </section>
         )}
 
+        {slug === 'checkpoint' && (
+          <section className="mt-12 rounded-lg border border-zinc-800 bg-zinc-950/60 p-6">
+            <h2 className="text-2xl font-semibold mb-3">How a checkpoint fits the rest of your agent loop</h2>
+            <ol className="list-decimal list-inside space-y-2 text-zinc-300 leading-relaxed">
+              <li>
+                Your agent calls <code className="text-xs bg-zinc-800 px-1 rounded">POST /v1/checkpoints</code> with a title,
+                optional context, and an HTTPS <code className="text-xs bg-zinc-800 px-1 rounded">callback_url</code> before
+                any irreversible action.
+              </li>
+              <li>The agent stops; a human reviews and approves or rejects the proposed action in the dashboard.</li>
+              <li>
+                On resolution, the signed callback fires with the decision and your original{' '}
+                <code className="text-xs bg-zinc-800 px-1 rounded">callback_payload</code>, so the agent replays its exact
+                context instead of guessing.
+              </li>
+              <li>
+                If callback delivery fails, the resolution lands in the dead letter queue with full context so you can retry
+                it later.
+              </li>
+            </ol>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 text-sm">
+              <Link href="/docs/v2" className="rounded-md border border-zinc-700 p-3 text-zinc-200 hover:border-zinc-500">
+                Read the checkpoint API guide →
+              </Link>
+              <Link href="/human-in-the-loop" className="rounded-md border border-zinc-700 p-3 text-zinc-200 hover:border-zinc-500">
+                See human-in-the-loop explained →
+              </Link>
+              <Link href="/tools/audit-log" className="rounded-md border border-zinc-700 p-3 text-zinc-200 hover:border-zinc-500">
+                Log decisions to an audit trail →
+              </Link>
+              <Link href="/tools/dlq" className="rounded-md border border-zinc-700 p-3 text-zinc-200 hover:border-zinc-500">
+                Retry failed callbacks with a DLQ →
+              </Link>
+            </div>
+          </section>
+        )}
+
         {slug === 'scheduler' && (
           <section className="mt-12 rounded-lg border border-zinc-800 bg-zinc-950/60 p-6">
             <h2 className="text-2xl font-semibold mb-3">Turn a schedule into something that actually runs</h2>

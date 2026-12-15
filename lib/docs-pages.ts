@@ -176,7 +176,7 @@ export const toolDocPages: ToolDocPage[] = [
       'An editor reviews a drafted article before publication.',
       'An operations agent asks for approval before deleting data or closing an account.',
     ],
-    requestShape: ['title: string', 'callback_url: string', 'timeout_action?: string', 'timeout_seconds?: number'],
+    requestShape: ['title: string', 'callback_url: string', 'timeout_action?: string', 'expires_in_seconds?: number'],
     codeExamples: requireTool('checkpoint').codeExample,
     failureModes: [
       'If the callback URL is wrong, the agent cannot resume.',
