@@ -137,6 +137,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
               View API Docs
             </TrackedLink>
             <GetApiKeyButton
+              analyticsToolSlug={tool.slug}
               className="px-5 py-3 rounded-lg border border-zinc-700 text-zinc-300 font-medium hover:border-zinc-500 transition-colors text-sm min-h-[44px] flex items-center"
             >
               Get API Key Free
