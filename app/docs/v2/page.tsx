@@ -49,7 +49,7 @@ const SNIP_HITL = `# create checkpoint
 curl -X POST https://www.agent-utils.com/v1/checkpoints \\
   -H "x-agent-id: worker-1" -H "x-api-key: agutil_agt_…" \\
   -H "content-type: application/json" \\
-  -d '{ "title":"Approve refund?", "callback_url":"https://myapp.com/cb", "timeout_action":"auto_reject", "timeout_seconds": 3600 }'
+  -d '{ "title":"Approve refund?", "callback_url":"https://myapp.com/cb", "timeout_action":"auto_reject", "expires_in_seconds": 3600 }'
 
 # approve (admin or approval-proxy key)
 curl -X POST https://www.agent-utils.com/v1/checkpoints/{id}/approve \\

@@ -222,7 +222,7 @@ dlq_id = resp.json()["data"]["id"]`,
     tagline: 'Pause agents until humans approve.',
     docsUrl: '/docs/v2',
     metaTitle: 'Checkpoint & Approval Gate API for AI Agents | AgentUtils',
-    metaDescription: 'Pause any AI agent and wait for human approval before continuing. Pre-approve, reject, or modify agent actions with a simple API call.',
+    metaDescription: 'Pause any AI agent and wait for human approval before continuing. A human approves or rejects each proposed action, and the agent resumes safely — with an audit trail and retries for failed callbacks.',
     h1: 'Human-in-the-Loop Approval for AI Agents',
     subtitle: 'Pause agents. Let humans decide. Resume on approval.',
     whatItDoes: 'Create a checkpoint that pauses your agent mid-task. A human reviews the proposed action, approves or rejects it, and the agent resumes or stops.',
@@ -246,7 +246,7 @@ dlq_id = resp.json()["data"]["id"]`,
     "title": "Approve wire transfer?",
     "callback_url": "https://your-server.com/resume",
     "timeout_action": "auto_reject",
-    "timeout_seconds": 3600
+    "expires_in_seconds": 3600
   }'`,
       python: `import requests
 
@@ -261,7 +261,7 @@ resp = requests.post(
         "title": "Approve wire transfer?",
         "callback_url": "https://your-server.com/resume",
         "timeout_action": "auto_reject",
-        "timeout_seconds": 3600,
+        "expires_in_seconds": 3600,
     },
 )
 checkpoint_id = resp.json()["data"]["id"]`,
@@ -276,14 +276,14 @@ checkpoint_id = resp.json()["data"]["id"]`,
     title: "Approve wire transfer?",
     callback_url: "https://your-server.com/resume",
     timeout_action: "auto_reject",
-    timeout_seconds: 3600,
+    expires_in_seconds: 3600,
   }),
 });
 const { data } = await res.json();`,
     },
     apiEndpoint: 'POST /v1/checkpoints',
     competitors: ['LangGraph Human-in-the-Loop', 'Inkeep', 'Humanloop'],
-    keywords: ['human in the loop api', 'agent approval workflow', 'ai agent guardrails', 'human oversight for ai', 'agent pause resume', 'human approval for agents'],
+    keywords: ['human in the loop api', 'agent approval workflow', 'agent approval gate', 'ai agent guardrails', 'safe agent actions', 'human oversight for ai', 'agent pause resume', 'human approval for agents'],
     relatedTools: ['dlq', 'audit-log'],
   },
   {

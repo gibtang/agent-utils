@@ -132,23 +132,56 @@ export default function HumanInTheLoopPage() {
       {/* Code Example */}
       <section className="px-6 pb-20">
         <div className="max-w-3xl mx-auto">
-          <h2 className="text-2xl font-semibold mb-6">3 lines to add human approval</h2>
+          <h2 className="text-2xl font-semibold mb-6">One call to add human approval</h2>
           <pre className="rounded-lg border border-zinc-800 bg-zinc-900 p-5 text-sm leading-relaxed overflow-x-auto text-zinc-300">
 {`// In your agent's critical step:
 const checkpoint = await fetch("https://www.agent-utils.com/v1/checkpoints", {
   method: "POST",
-  headers: { "x-api-key": "au_...", "Content-Type": "application/json" },
+  headers: { "x-api-key": "agutil_agt_...", "Content-Type": "application/json" },
   body: JSON.stringify({
-    agentName: "deploy-bot",
-    taskDescription: "Deploy v2.3.1 to production",
-    state: { version: "2.3.1", target: "prod" },
-    webhookUrl: "https://your-agent.com/resume"
+    title: "Deploy v2.3.1 to production?",
+    description: "Agent wants to run the production deploy script.",
+    context: { version: "2.3.1", target: "prod" },
+    callback_url: "https://your-agent.com/resume",
+    timeout_action: "auto_reject",
+    expires_in_seconds: 3600
   })
 });
 
-// Agent sleeps. Human approves via dashboard.
-// Webhook fires → agent resumes with original state.`}
+// Agent sleeps. Human approves or rejects via the dashboard.
+// The signed callback fires with the decision and your context,
+// so the agent resumes (or stops) with full replay context.`}
           </pre>
+        </div>
+      </section>
+
+      {/* Worked example: approval, replay, retry */}
+      <section className="px-6 pb-20">
+        <div className="max-w-4xl mx-auto">
+          <h2 className="text-2xl font-semibold mb-6">A worked example: gate, resume, audit, retry</h2>
+          <p className="text-zinc-400 mb-6">
+            Checkpoint is one piece of a safe agent loop. Here is how it connects to the other tools:
+          </p>
+          <ol className="list-decimal list-inside space-y-3 text-zinc-300">
+            <li>
+              <strong>Gate:</strong> before deleting production records, your agent creates a checkpoint with the proposed
+              records in <code className="text-xs bg-zinc-800 px-1 py-0.5 rounded">context</code> and pauses.
+            </li>
+            <li>
+              <strong>Approve:</strong> a human reviews the context in the dashboard and approves with a note. The signed
+              callback fires with the decision and the original context, so the agent replays exactly where it paused.
+            </li>
+            <li>
+              <strong>Audit:</strong> the agent appends the decision and outcome to the{' '}
+              <Link href="/tools/audit-log" className="text-zinc-100 underline hover:text-white">audit trail</Link>, giving
+              reviewers an immutable, server-timestamped record of the approval and the action.
+            </li>
+            <li>
+              <strong>Retry:</strong> if the resume callback ever fails to deliver, the resolution lands in the{' '}
+              <Link href="/tools/dlq" className="text-zinc-100 underline hover:text-white">dead letter queue</Link> with full
+              context, so nothing is lost and you can retry it.
+            </li>
+          </ol>
         </div>
       </section>
 
@@ -197,10 +230,10 @@ const checkpoint = await fetch("https://www.agent-utils.com/v1/checkpoints", {
             Free tier: 100 checkpoints/month. No credit card required.
           </p>
           <Link
-            href="/docs/v2"
+            href="/tools/checkpoint"
             className="inline-block px-6 py-3 rounded-lg bg-zinc-100 text-zinc-950 font-semibold hover:bg-white transition-colors min-h-[44px] flex items-center"
           >
-            Get your API key →
+            Open the Checkpoint API reference →
           </Link>
         </div>
       </section>
