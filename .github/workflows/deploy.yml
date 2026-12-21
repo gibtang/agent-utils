@@ -41,7 +41,11 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        env:
+          # self-hosted runner shares the machine with dev servers; a smaller
+          # node heap keeps npm ci from being OOM-killed under memory pressure
+          NODE_OPTIONS: --max-old-space-size=2048
+        run: npm ci --no-audit --no-fund
 
       - name: Build and deploy worker
         env:
