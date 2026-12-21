@@ -21,8 +21,13 @@ jobs:
     runs-on: [self-hosted, linux]
     timeout-minutes: 30
     steps:
+      # clean:false keeps node_modules in the self-hosted workspace between
+      # runs so npm install stays incremental; a full install spikes to ~3GB
+      # node RSS and gets OOM-killed while other builds run on this box.
       - name: Checkout app repo
         uses: actions/checkout@v4
+        with:
+          clean: false
 
       - name: Checkout infra (scripts)
         uses: actions/checkout@v4
@@ -45,6 +50,8 @@ jobs:
           cache: npm
 
       - name: Install dependencies
+        env:
+          NODE_OPTIONS: --max-old-space-size=2048
         run: npm install --no-audit --no-fund --prefer-offline
 
       - name: Build and deploy worker
