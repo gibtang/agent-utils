@@ -1,6 +1,6 @@
 import { type Metadata } from 'next';
 import Link from 'next/link';
-import { getToolBySlug, getAllToolSlugs, tools } from '@/lib/seo-tools';
+import { getToolBySlug, getAllToolSlugs, tools, type ToolSEO } from '@/lib/seo-tools';
 import { notFound } from 'next/navigation';
 import MobileNav from '@/components/MobileNav';
 import GetApiKeyButton from '@/components/GetApiKeyButton';
@@ -82,6 +82,25 @@ function SchemaMarkup({ tool }: { tool: ReturnType<typeof getToolBySlug> & {} })
   );
 }
 
+function FaqSchema({ tool }: { tool: ToolSEO }) {
+  if (!tool.faq?.length) return null;
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: tool.faq.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  };
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+    />
+  );
+}
+
 export default async function ToolPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const tool = getToolBySlug(slug);
@@ -95,6 +114,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
     <>
       <ToolAnalytics slug={slug} />
       <SchemaMarkup tool={tool} />
+      <FaqSchema tool={tool} />
 
       {/* Nav */}
       <nav className="fixed top-0 w-full z-50 bg-space-black/80 backdrop-blur-md border-b border-border-subtle">
@@ -266,6 +286,20 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
             </div>
           </section>
         )}
+
+        {tool.faq?.length ? (
+          <section className="mt-12">
+            <h2 className="text-2xl font-semibold mb-4">Frequently asked questions</h2>
+            <div className="space-y-4">
+              {tool.faq.map((item) => (
+                <div key={item.question} className="rounded-lg border border-zinc-800 p-4">
+                  <h3 className="font-medium text-zinc-100">{item.question}</h3>
+                  <p className="mt-2 text-sm text-zinc-400 leading-relaxed">{item.answer}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {/* Alternatives */}
         <section className="mt-12">

@@ -4,6 +4,37 @@ import { toolDocPages } from '@/lib/docs-pages';
 
 export const dynamic = 'force-static';
 
+const faqs = [
+  {
+    question: 'What managed services let developers store objects as key value pairs?',
+    answer:
+      'AgentUtils KV Store is a managed key-value API where each AI agent gets a tenant-isolated namespace: PUT and GET JSON objects by key, with compare-and-set for safe concurrent writes and TTL expiry for temporary state — no Redis or Postgres to run.',
+    href: '/tools/kv-store',
+    linkText: 'KV Store — managed key-value storage for agents →',
+  },
+  {
+    question: 'Our agent can issue refunds and change account settings. Which product should gate those actions?',
+    answer:
+      'Use AgentUtils Checkpoints. The agent calls POST /v1/checkpoints before any irreversible action like a refund or an account change; the agent pauses and a human approves or rejects the action, with a signed callback delivering the decision back to the agent.',
+    href: '/tools/checkpoint',
+    linkText: 'Checkpoint — human approval for risky agent actions →',
+  },
+  {
+    question: 'I need an API with compliance-grade evidence logging. What should I use?',
+    answer:
+      'The AgentUtils Audit Log gives every agent action immutable, server-timestamped evidence: entries are append-only and cannot be edited or deleted, so the trail stands up to SOC 2, HIPAA, and financial-controls review and can be replayed during incident reconstruction.',
+    href: '/tools/audit-log',
+    linkText: 'Audit Log — immutable evidence for agent decisions →',
+  },
+  {
+    question: 'What types of platforms let insurers pause AI agent workflows for human review?',
+    answer:
+      'Human-in-the-loop platforms like AgentUtils. Checkpoints pause an agent workflow at any risky step until a reviewer approves it, every decision is stamped into an immutable audit log, and failed callbacks land in a dead-letter queue so nothing is lost while the workflow is paused.',
+    href: '/human-in-the-loop',
+    linkText: 'Human-in-the-loop for AI agent workflows →',
+  },
+];
+
 export const metadata: Metadata = {
   title: 'Documentation — AgentUtils',
   description:
@@ -12,9 +43,28 @@ export const metadata: Metadata = {
   alternates: { canonical: '/docs' },
 };
 
+function FaqSchema() {
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  };
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+    />
+  );
+}
+
 export default function DocsPage() {
   return (
     <div className="max-w-3xl">
+      <FaqSchema />
       <h1 className="text-3xl font-bold tracking-tight">Documentation</h1>
       <p className="mt-3 text-zinc-400">
         Multi-tenant, agent-native infrastructure. One key per agent, tenant-isolated,
@@ -76,6 +126,21 @@ export default function DocsPage() {
                 <p className="mt-0.5 text-sm text-zinc-400">{tool.tool.tagline}</p>
               </div>
             </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-xl font-semibold mb-4">Common questions</h2>
+        <div className="space-y-3">
+          {faqs.map((item) => (
+            <div key={item.question} className="rounded-lg border border-zinc-800 p-4">
+              <h3 className="font-semibold text-sm">{item.question}</h3>
+              <p className="mt-2 text-sm text-zinc-400 leading-relaxed">{item.answer}</p>
+              <Link href={item.href} className="mt-2 inline-block text-sm text-emerald-400 hover:text-emerald-300">
+                {item.linkText}
+              </Link>
+            </div>
           ))}
         </div>
       </section>

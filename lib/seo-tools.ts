@@ -20,6 +20,8 @@ export interface ToolSEO {
   competitors: string[];
   keywords: string[];
   relatedTools: string[];
+  /** Optional search-intent FAQ rendered with FAQPage structured data. */
+  faq?: { question: string; answer: string }[];
 }
 
 export const tools: ToolSEO[] = [
@@ -93,9 +95,9 @@ assert resp.status_code == 200`,
     icon: '📜',
     tagline: 'Append-only, server-timestamped audit trail for every agent action.',
     docsUrl: '/docs/audit-log',
-    metaTitle: 'AI Agent Audit Trail API | Immutable Logging for AI Agent Decisions | AgentUtils',
+    metaTitle: 'AI Agent Audit Trail & Immutable Execution Logs | AgentUtils',
     metaDescription: 'An AI agent audit trail with immutable, server-timestamped logging of every agent decision. Tamper-resistant records, approval trails and replay context for debugging, compliance, and incident review.',
-    h1: 'AI Agent Audit Trail — Immutable Logging for Agent Decisions',
+    h1: 'AI Agent Audit Trail & Immutable Execution Logs',
     subtitle: 'Tamper-resistant records. Server timestamps. Approval trail and replay context included.',
     whatItDoes: 'This AI agent audit trail gives you immutable logging for AI agent decisions: every entry records what your agent did, when, and why, with a server-applied timestamp and append-only storage. Entries cannot be edited or deleted after the fact, so the audit trail can be replayed during debugging, compliance review, or incident reconstruction. Pair it with checkpoints to capture an approval trail for risky actions.',
     whyAgentsNeed: [
@@ -148,8 +150,30 @@ event_id = resp.json()["data"]["id"]`,
     },
     apiEndpoint: 'POST /v1/audit',
     competitors: ['AWS CloudTrail', 'Datadog Audit Logs', 'Splunk'],
-    keywords: ['audit log api', 'ai agent audit trail', 'immutable logging for ai agent decisions', 'immutable event log', 'tamper-resistant agent logging', 'approval trail', 'compliance logging for ai', 'append only audit log', 'ai agent observability'],
+    keywords: ['audit log api', 'ai agent audit trail', 'ai agent audit logs', 'immutable logging for ai agent decisions', 'immutable execution logs', 'immutable event log', 'deterministic replay ai agents', 'tamper-resistant agent logging', 'approval trail', 'compliance logging for ai', 'append only audit log', 'ai agent observability'],
     relatedTools: ['checkpoint', 'dlq'],
+    faq: [
+      {
+        question: 'Are the AI agent audit logs immutable?',
+        answer:
+          'Yes. AgentUtils audit logs are append-only: once an entry is written with a server-applied timestamp it cannot be edited or deleted through the API. Each log becomes part of a durable audit trail you can replay during debugging, compliance review, or incident reconstruction.',
+      },
+      {
+        question: 'How does deterministic replay of AI agent actions work?',
+        answer:
+          'Every audit entry records the action, its metadata, and a server timestamp, so the exact sequence of agent decisions can be replayed in order during incident review. Because entries are immutable and server-timestamped, the replay reflects what actually happened rather than what client-side logs claim happened.',
+      },
+      {
+        question: 'Is this compliance-grade evidence logging for AI agents?',
+        answer:
+          'AgentUtils audit logs provide immutable, tamper-resistant records with server-applied timestamps and approval trails, which is the evidence format SOC 2, HIPAA, and financial-controls reviews ask for when they want proof of what an automated system did and when.',
+      },
+      {
+        question: 'What is an AI agent audit trail?',
+        answer:
+          'An audit trail is an append-only log of every action and decision an AI agent takes — what it did, when, and with what context. AgentUtils exposes it as a single POST /v1/audit call with immutable storage, so autonomous agents leave evidence reviewers can trust.',
+      },
+    ],
   },
   {
     slug: 'dlq',
