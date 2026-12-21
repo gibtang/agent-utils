@@ -7,13 +7,11 @@ on:
   workflow_dispatch:
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: read
   issues: write
   pull-requests: read
-env:
-  COOLIFY_API_URL: https://coolify-api.feedcode.dev
 jobs:
   deploy:
     runs-on: [self-hosted, linux]
@@ -34,18 +32,21 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
         run: |
-          msg="🔨 <b>ghcr.io/gibtang/agent-utils</b> #${{ github.run_number }} — build started"
+          msg="🔨 <b>agent-utils</b> #${{ github.run_number }} — worker build started"
           bash .infra/scripts/telegram-notify.sh "$msg" || true
 
-      - name: Login to GHCR
-        uses: docker/login-action@v3
+      - uses: actions/setup-node@v4
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          node-version: 22
+          cache: npm
 
-      - name: Build
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and deploy worker
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL }}
           NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
           NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
@@ -59,36 +60,8 @@ jobs:
           NEXT_PUBLIC_POSTHOG_HOST: ${{ secrets.NEXT_PUBLIC_POSTHOG_HOST }}
           NEXT_PUBLIC_BASE_URL: ${{ secrets.NEXT_PUBLIC_BASE_URL }}
         run: |
-          set -euo pipefail
-          docker build \
-            --platform linux/amd64 \
-            --build-arg NEXT_PUBLIC_APP_URL="$NEXT_PUBLIC_APP_URL" \
-            --build-arg NEXT_PUBLIC_FIREBASE_API_KEY="$NEXT_PUBLIC_FIREBASE_API_KEY" \
-            --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN" \
-            --build-arg NEXT_PUBLIC_FIREBASE_PROJECT_ID="$NEXT_PUBLIC_FIREBASE_PROJECT_ID" \
-            --build-arg NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET="$NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET" \
-            --build-arg NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID="$NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID" \
-            --build-arg NEXT_PUBLIC_FIREBASE_APP_ID="$NEXT_PUBLIC_FIREBASE_APP_ID" \
-            --build-arg NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID="$NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID" \
-            --build-arg NEXT_PUBLIC_GA_MEASUREMENT_ID="$NEXT_PUBLIC_GA_MEASUREMENT_ID" \
-            --build-arg NEXT_PUBLIC_POSTHOG_KEY="$NEXT_PUBLIC_POSTHOG_KEY" \
-            --build-arg NEXT_PUBLIC_POSTHOG_HOST="$NEXT_PUBLIC_POSTHOG_HOST" \
-            --build-arg NEXT_PUBLIC_BASE_URL="$NEXT_PUBLIC_BASE_URL" \
-            -f "Dockerfile" \
-            -t "ghcr.io/gibtang/agent-utils:latest" \
-            -t "ghcr.io/gibtang/agent-utils:github-${{ github.run_number }}" \
-            "."
-
-      - name: Push
-        run: |
-          docker push "ghcr.io/gibtang/agent-utils:latest"
-          docker push "ghcr.io/gibtang/agent-utils:github-${{ github.run_number }}"
-
-      - name: Deploy via Coolify
-        env:
-          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
-        run: |
-          bash .infra/scripts/coolify-deploy.sh "x3kpezlr34x06i2nbp8dq43i"
+          npx opennextjs-cloudflare build
+          npx opennextjs-cloudflare deploy
 
       - name: Notify success
         if: success()
@@ -96,7 +69,7 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
         run: |
-          msg="✅ <b>ghcr.io/gibtang/agent-utils</b> #${{ github.run_number }} — deploy SUCCESS: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          msg="✅ <b>agent-utils</b> #${{ github.run_number }} — deploy SUCCESS: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           bash .infra/scripts/telegram-notify.sh "$msg" || true
 
       - name: Close linked issues
@@ -106,13 +79,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           bash .infra/scripts/close-pr-issues.sh "${{ github.sha }}" "Closed via production deploy ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
       - name: Notify failure
         if: failure()
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
         run: |
-          msg="❌ <b>ghcr.io/gibtang/agent-utils</b> #${{ github.run_number }} — build FAILED: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          msg="❌ <b>agent-utils</b> #${{ github.run_number }} — deploy FAILED: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           bash .infra/scripts/telegram-notify.sh "$msg" || true
 
       - name: Notify abort
@@ -121,14 +95,5 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
         run: |
-          msg="⏹ <b>ghcr.io/gibtang/agent-utils</b> #${{ github.run_number }} — build ABORTED"
+          msg="⏹ <b>agent-utils</b> #${{ github.run_number }} — deploy ABORTED"
           bash .infra/scripts/telegram-notify.sh "$msg" || true
-      - name: Cleanup runner disk
-        if: always()
-        run: |
-          # until=2h: several self-hosted runners share this machine's docker
-          # daemon; an unfiltered prune deleted another repo's in-flight build
-          # base image mid-build (gibtang/infra#3).
-          docker builder prune -f --keep-storage 5 --filter "until=2h" > /dev/null 2>&1 || true
-          docker image prune -af --filter "until=2h" > /dev/null 2>&1 || true
-          echo "docker disk reclaimed"
