@@ -81,8 +81,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_VERIFIED: "true"
         run: |
-          bash .infra/scripts/close-pr-issues.sh "${{ github.sha }}" "Closed via production deploy ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          set -euo pipefail
+          # close-pr-issues.sh takes <base-sha> <head-sha> [comment]: range over
+          # commits since the last successful production deploy, clamped to 100.
+          base="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy.yml/runs?status=success&branch=main&per_page=1" --jq '.workflow_runs[0].head_sha' 2>/dev/null || true)"
+          if [ -z "$base" ]; then base="${{ github.sha }}"; fi
+          bash .infra/scripts/close-pr-issues.sh "$base" "${{ github.sha }}" "Closed via production deploy ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
       - name: Notify failure
         if: failure()
