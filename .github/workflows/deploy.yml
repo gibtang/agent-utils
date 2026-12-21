@@ -14,9 +14,11 @@ permissions:
   pull-requests: read
 jobs:
   deploy:
-    # GitHub-hosted runner: the self-hosted box is memory-starved (npm ci gets
-    # OOM-killed while dev servers run) and this pipeline needs no docker.
-    runs-on: ubuntu-latest
+    # Must stay on the self-hosted runner: the Cloudflare API token is
+    # IP-restricted to this machine, so GitHub-hosted runners get 9106 auth
+    # errors. npm install (not ci) keeps memory use low — the box is
+    # memory-starved while dev servers run and npm ci gets OOM-killed.
+    runs-on: [self-hosted, linux]
     timeout-minutes: 30
     steps:
       - name: Checkout app repo
@@ -43,7 +45,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund --prefer-offline
 
       - name: Build and deploy worker
         env:
