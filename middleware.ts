@@ -11,6 +11,15 @@ const publicPaths = ['/', '/pricing', '/api/webhooks', '/api/auth', '/api/health
 const CANONICAL_HOST = 'www.agent-utils.com';
 const APEX_HOST = 'agent-utils.com';
 
+// Security headers on every HTML page response. Pages only; the matcher below
+// already excludes API routes and static assets.
+function withSecurityHeaders(response: NextResponse) {
+  response.headers.set('X-Content-Type-Options', 'nosniff');
+  response.headers.set('X-Frame-Options', 'SAMEORIGIN');
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -27,7 +36,7 @@ export async function middleware(request: NextRequest) {
     // it, which would leak :3000 into the Location header and redirect users
     // to an unreachable URL. Explicitly drop the port.
     url.port = '';
-    return NextResponse.redirect(url, 301);
+    return withSecurityHeaders(NextResponse.redirect(url, 301));
   }
 
   // --- Auth-aware routing (Firebase sessions are client-side / IndexedDB, so
@@ -56,10 +65,10 @@ export async function middleware(request: NextRequest) {
 
   // Allow public paths
   if (publicPaths.some(p => pathname === p || pathname.startsWith(p + '/'))) {
-    return NextResponse.next();
+    return withSecurityHeaders(NextResponse.next());
   }
 
-  return NextResponse.next();
+  return withSecurityHeaders(NextResponse.next());
 }
 
 export const config = {
