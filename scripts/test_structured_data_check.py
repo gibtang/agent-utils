@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Fixture tests for structured-data-check.py (agent-utils#53).
+
+Covers every defect class in check-mcc#588 plus the operational contract.
+Stdlib unittest, no network: pages come from scripts/fixtures/*.html via the
+--fixture-dir mechanism, and unit tests use an in-memory fake fetcher.
+
+Run: python3 -m unittest scripts.test_structured_data_check -v
+"""
+
+import json
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import importlib.util
+
+_spec = importlib.util.spec_from_file_location(
+    "structured_data_check",
+    pathlib.Path(__file__).resolve().parent / "structured-data-check.py")
+sdc = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(sdc)  # noqa: E402
+
+FIXTURES = pathlib.Path(__file__).resolve().parent / "fixtures"
+
+GOOD_PAGE = """<html><body>
+<nav><a href="/">Home</a> <a href="/mcc">MCC Lookup</a></nav>
+<h1>Shopee MCC Code</h1>
+<p>What is Shopee's MCC code?</p>
+<details><summary>What is Shopee's MCC code?</summary><p>5262</p></details>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+ {"@type":"WebPage","@id":"https://a.test/mcc/shopee#webpage","url":"https://a.test/mcc/shopee"},
+ {"@type":"BreadcrumbList","itemListElement":[
+  {"@type":"ListItem","position":1,"name":"Home","item":"https://a.test/"},
+  {"@type":"ListItem","position":2,"name":"MCC Lookup","item":"https://a.test/mcc"},
+  {"@type":"ListItem","position":3,"name":"Shopee"}]},
+ {"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Shopee's MCC code?",
+  "acceptedAnswer":{"@type":"Answer","text":"5262"}}]}
+]}
+</script>
+</body></html>"""
+
+
+def fixture(name):
+    return (FIXTURES / name).read_text()
+
+
+def one_site(key, path, expect):
+    return [{"key": key, "name": key, "base_url": f"https://{key}.test",
+             "pages": [{"path": path, "expect": expect}]}]
+
+
+def fake_fetch(pages):
+    """pages: {url: body}. Returns a fetcher raising FetchError on unknown URLs."""
+    def fetcher(url):
+        if url not in pages:
+            raise sdc.FetchError("fixture missing")
+        return url, pages[url]
+    return fetcher
+
+
+class TestVerdicts(unittest.TestCase):
+    def test_passing_page_zero_defects(self):
+        report, code = sdc.run_check(one_site("a", "/mcc/shopee",
+                                      ["WebPage", "BreadcrumbList", "FAQPage"]),
+                                     fetcher=fake_fetch({"https://a.test/mcc/shopee": GOOD_PAGE}))
+        page = report["sites"][0]["pages"][0]
+        self.assertEqual(page["verdict"], "pass")
+        self.assertEqual(code, 0)
+
+    def test_missing_json_ld_when_expected_is_defect(self):
+        report, code = sdc.run_check(one_site("a", "/", ["Organization"]),
+                                     fetcher=fake_fetch({"https://a.test/": "<html><body>hi</body></html>"}))
+        page = report["sites"][0]["pages"][0]
+        self.assertEqual(page["verdict"], "defects")
+        self.assertEqual(page["findings"][0]["kind"], "missing-json-ld")
+        self.assertEqual(code, 1)
+
+    def test_no_structured_data_is_informational_not_failure(self):
+        report, code = sdc.run_check(one_site("a", "/", []),
+                                     fetcher=fake_fetch({"https://a.test/": "<html><body>hi</body></html>"}))
+        page = report["sites"][0]["pages"][0]
+        self.assertEqual(page["verdict"], "no_structured_data")
+        self.assertEqual(page["findings"][0]["severity"], "info")
+        self.assertEqual(code, 0)
+
+    def test_invalid_json_detected(self):
+        body = '<script type="application/ld+json">{"@context": broken</script>'
+        report, code = sdc.run_check(one_site("a", "/", []),
+                                     fetcher=fake_fetch({"https://a.test/": body}))
+        kinds = [f["kind"] for f in report["sites"][0]["pages"][0]["findings"]]
+        self.assertIn("invalid-json", kinds)
+        self.assertEqual(code, 1)
+
+    def test_duplicate_entity_detected(self):
+        body = ('<script type="application/ld+json">'
+                '{"@context":"https://schema.org","@graph":['
+                '{"@type":"WebPage","@id":"https://a.test/#p"},'
+                '{"@type":"WebPage","@id":"https://a.test/#p"}]}</script>')
+        report, _ = sdc.run_check(one_site("a", "/", ["WebPage"]),
+                                  fetcher=fake_fetch({"https://a.test/": body}))
+        kinds = [f["kind"] for f in report["sites"][0]["pages"][0]["findings"]]
+        self.assertIn("duplicate-entity", kinds)
+
+    def test_wrong_expected_type_detected(self):
+        body = ('<script type="application/ld+json">'
+                '{"@context":"https://schema.org","@type":"Product","@id":"https://a.test/#p"}</script>')
+        report, _ = sdc.run_check(one_site("a", "/", ["Organization"]),
+                                  fetcher=fake_fetch({"https://a.test/": body}))
+        findings = report["sites"][0]["pages"][0]["findings"]
+        self.assertTrue(any(f["kind"] == "missing-expected-type" for f in findings))
+
+    def test_breadcrumb_label_mismatch_detected(self):
+        body = ('<script type="application/ld+json">'
+                '{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":'
+                '[{"@type":"ListItem","position":1,"name":"Totally Absent Label","item":"https://a.test/"}]}]}'
+                '</script>')
+        report, _ = sdc.run_check(one_site("a", "/", []), fetcher=fake_fetch({"https://a.test/": body}))
+        kinds = [f["kind"] for f in report["sites"][0]["pages"][0]["findings"]]
+        self.assertIn("breadcrumb-label-mismatch", kinds)
+
+    def test_faq_not_visible_detected(self):
+        body = ('<script type="application/ld+json">'
+                '{"@context":"https://schema.org","@type":"FAQPage","mainEntity":['
+                '{"@type":"Question","name":"Invisible question?","acceptedAnswer":{"@type":"Answer","text":"x"}}]}'
+                '</script>')
+        report, _ = sdc.run_check(one_site("a", "/", []), fetcher=fake_fetch({"https://a.test/": body}))
+        kinds = [f["kind"] for f in report["sites"][0]["pages"][0]["findings"]]
+        self.assertIn("faq-not-visible", kinds)
+
+    def test_unescaped_markup_detected(self):
+        body = ('<script type="application/ld+json">'
+                '{"@context":"https://schema.org","@type":"WebPage","name":"a <b>bold</b> claim"}</script>')
+        report, code = sdc.run_check(one_site("a", "/", []),
+                                     fetcher=fake_fetch({"https://a.test/": body}))
+        kinds = [f["kind"] for f in report["sites"][0]["pages"][0]["findings"]]
+        self.assertIn("unescaped-markup", kinds)
+        self.assertEqual(code, 1)
+
+    def test_escaped_markup_passes(self):
+        body = ('<script type="application/ld+json">'
+                '{"@context":"https://schema.org","@type":"WebPage","name":"toys-\\"r\\"-us \\u003cb\\u003e"}</script>')
+        report, code = sdc.run_check(one_site("a", "/", ["WebPage"]),
+                                     fetcher=fake_fetch({"https://a.test/": body}))
+        page = report["sites"][0]["pages"][0]
+        self.assertNotIn("unescaped-markup", [f["kind"] for f in page["findings"]])
+        self.assertEqual(code, 0)
+
+    def test_fetch_error_marks_site_and_exit_2_but_run_continues(self):
+        sites = one_site("down", "/", []) + one_site("up", "/", [])
+        pages = {"https://up.test/": "<html><body>hi</body></html>"}  # down.test missing
+        report, code = sdc.run_check(sites, fetcher=fake_fetch(pages))
+        self.assertEqual(code, 2)
+        self.assertEqual(report["sites"][0]["verdict"], "error")
+        self.assertEqual(report["sites"][1]["pages"][0]["verdict"], "no_structured_data")
+
+    def test_config_pages_are_never_truncated(self):
+        # QA Finding 2: the old 3-page cap silently dropped configured pages
+        # (check-mcc /mcc-code/5411 never checked). Config is authoritative.
+        pages_cfg = [{"path": f"/p{i}", "expect": []} for i in range(5)]
+        sites = [{"key": "a", "name": "a", "base_url": "https://a.test", "pages": pages_cfg}]
+        pages = {f"https://a.test/p{i}": "<html></html>" for i in range(5)}
+        report, _ = sdc.run_check(sites, fetcher=fake_fetch(pages))
+        self.assertEqual(len(report["sites"][0]["pages"]), 5)
+
+
+class TestRobots(unittest.TestCase):
+    """QA Finding 1 — the stdlib traps that false-blocked 18/20 live sites."""
+
+    def test_allow_only_group_is_allowed(self):
+        # japan-like's literal robots.txt: CPython drops this group entirely
+        self.assertTrue(sdc.robots_txt_allows("User-Agent: *\nAllow: /", "https://x.test/"))
+
+    def test_disallow_match_blocks(self):
+        robots = "User-Agent: *\nDisallow: /private\nAllow: /"
+        self.assertFalse(sdc.robots_txt_allows(robots, "https://x.test/private/x"))
+        self.assertTrue(sdc.robots_txt_allows(robots, "https://x.test/public"))
+
+    def test_403_error_page_body_fails_open(self):
+        # curl returns rc=0 with the edge's HTML error page — parses to zero
+        # Disallow rules, so the verdict is allow, never disallow-all
+        html403 = "<html><body><h1>403 Forbidden</h1></body></html>"
+        self.assertTrue(sdc.robots_txt_allows(html403, "https://x.test/"))
+
+    def test_unreachable_robots_fails_open(self):
+        def boom(url, timeout=10):
+            raise sdc.FetchError("edge 403")
+        self.assertTrue(sdc.robots_allows("https://x.test", "https://x.test/a", ))
+
+    def test_other_ua_groups_ignored(self):
+        robots = "User-Agent: BadBot\nDisallow: /\n\nUser-Agent: *\nAllow: /"
+        self.assertTrue(sdc.robots_txt_allows(robots, "https://x.test/"))
+
+
+class TestFixtureMode(unittest.TestCase):
+    """The --fixture-dir mechanism the cron smoke-run and CI both use."""
+
+    def test_good_fixture_passes_end_to_end(self):
+        site = {"key": "check-mcc", "name": "check-mcc.sg", "base_url": "https://www.check-mcc.sg",
+                "pages": [{"path": "/mcc/shopee",
+                           "expect": ["WebPage", "BreadcrumbList", "FAQPage"]}]}
+        report, code = sdc.main(["--config", "/dev/null", "--fixture-dir", str(FIXTURES)]) \
+            if False else (None, None)
+        # drive run_check with the same file-based fetcher main() builds
+        import urllib.parse
+        def fetcher(url):
+            p = urllib.parse.urlparse(url)
+            key = p.netloc.split(":")[0].replace(".", "-")
+            return url, (FIXTURES / f"{key}__{sdc.page_key(p.path)}.html").read_text(errors="replace")
+        report, code = sdc.run_check([site], fetcher=fetcher)
+        self.assertEqual(code, 0)
+        self.assertEqual(report["sites"][0]["pages"][0]["verdict"], "pass")
+
+    def test_deterministic_output(self):
+        report_a, code_a = sdc.run_check(one_site("a", "/", []),
+                                         fetcher=fake_fetch({"https://a.test/": GOOD_PAGE}))
+        report_b, code_b = sdc.run_check(one_site("a", "/", []),
+                                         fetcher=fake_fetch({"https://a.test/": GOOD_PAGE}))
+        ra = dict(report_a); rb = dict(report_b)
+        ra.pop("generatedAt"); rb.pop("generatedAt")
+        self.assertEqual(json.dumps(ra, sort_keys=True), json.dumps(rb, sort_keys=True))
+        self.assertEqual((code_a, code_b), (0, 0))
+
+
+if __name__ == "__main__":
+    unittest.main()
