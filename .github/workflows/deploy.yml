@@ -71,8 +71,8 @@ jobs:
           NEXT_PUBLIC_POSTHOG_HOST: ${{ secrets.NEXT_PUBLIC_POSTHOG_HOST }}
           NEXT_PUBLIC_BASE_URL: ${{ secrets.NEXT_PUBLIC_BASE_URL }}
         run: |
-          npx opennextjs-cloudflare build
-          npx opennextjs-cloudflare deploy
+          npm run build:hono
+          npx wrangler deploy
 
       - name: Notify success
         if: success()

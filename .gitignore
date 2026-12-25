@@ -58,3 +58,7 @@ next-env.d.ts
 
 # OpenAI Codex CLI local config
 .codex/
+.hono-dist/
+
+# wrangler local dev state
+.wrangler/

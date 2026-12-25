@@ -22,6 +22,17 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),
+      // Hono worker shims: the parity suites render the worker app (which
+      // imports the Next app source directly), so next/* client APIs must
+      // resolve to the worker shims exactly like the hono/island bundles.
+      'next/link': path.resolve(__dirname, 'worker/next-shims/link.tsx'),
+      'next/image': path.resolve(__dirname, 'worker/next-shims/image.tsx'),
+      'next/navigation': path.resolve(__dirname, 'worker/next-shims/navigation.ts'),
+      'next/server': path.resolve(__dirname, 'worker/next-shims/server.ts'),
+      'next/headers': path.resolve(__dirname, 'worker/next-shims/headers.ts'),
+      'next/og': path.resolve(__dirname, 'worker/next-shims/og-node.ts'),
+      'next/font/google': path.resolve(__dirname, 'worker/next-shims/font.ts'),
+      'server-only': path.resolve(__dirname, 'worker/next-shims/server-only.ts'),
     },
   },
 });
