@@ -26,12 +26,10 @@ import re
 import sys
 import urllib.parse
 import urllib.request
-import urllib.robotparser
 from datetime import datetime, timezone
 
 UA = "structured-data-check/1.0 (site QA bot; contact admin@a2z-soft.com)"
 DEFAULT_TIMEOUT = 30
-MAX_PAGES_PER_SITE = 3
 
 # ---------------------------------------------------------------- fetching
 
@@ -77,16 +75,45 @@ def http_fetch(url: str, timeout: int = DEFAULT_TIMEOUT):
         return final, raw.decode("utf-8", errors="replace")
 
 
+def robots_txt_allows(robots_body: str, url: str) -> bool:
+    """Minimal User-Agent group parser. CPython's RobotFileParser has two
+    traps (verified live, agent-utils#54 QA): it treats a 401/403 robots
+    fetch as disallow-all, and it DROPS groups containing only Allow: lines
+    (entries=[], can_fetch() → False). This parser: only `Disallow:` rules
+    for the `*` group block; anything else (Allow-only groups, 403 HTML
+    error pages that curl happily returns, garbage) = allowed. Longest-match
+    Allow/Disallow precedence is deliberately not implemented — none of our
+    sites use mixed rules; revisit if one appears."""
+    path = urllib.parse.urlparse(url).path or "/"
+    disallows = []
+    in_star_group = False
+    for line in robots_body.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        key, _, val = line.partition(":")
+        key = key.strip().lower()
+        val = val.strip()
+        if key == "user-agent":
+            in_star_group = val == "*"
+        elif in_star_group and key == "disallow" and val:
+            disallows.append(val)
+    return not any(path.startswith(d) for d in disallows)
+
+
 def robots_allows(base_url: str, url: str, timeout: int = 10) -> bool:
+    """Fail-open: robots.txt unreachable OR a 4xx/5xx error page counts as
+    no restrictions (QA Finding 1 — never page the cron for robots edges
+    that 403 our UA; pages themselves are fetched and judged on their own)."""
     parsed = urllib.parse.urlparse(base_url)
     robots_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
-    rp = urllib.robotparser.RobotFileParser()
     try:
-        rp.set_url(robots_url)
-        rp.read()
-        return rp.can_fetch(UA, url)
-    except Exception:  # unreachable robots.txt → default allow
+        _final, body = http_fetch(robots_url, timeout=timeout)
+    except FetchError:
         return True
+    # 4xx/5xx responses come back as the error page's body via curl/rc=0 —
+    # an HTML page parses to zero Disallow rules → allow (fail-open).
+    return robots_txt_allows(body, url)
 
 
 # ------------------------------------------------------------ HTML helpers
@@ -223,7 +250,7 @@ def run_check(sites, fetcher=None, robots_checker=None, timeout=DEFAULT_TIMEOUT)
     for site in sites:
         site_entry = {"key": site["key"], "name": site.get("name", site["key"]),
                       "baseUrl": site["base_url"], "pages": []}
-        pages = site.get("pages", [])[:MAX_PAGES_PER_SITE]
+        pages = site.get("pages", [])
         site_error = False
         for page in pages:
             url = urllib.parse.urljoin(site["base_url"], page["path"])
@@ -282,7 +309,8 @@ def main(argv=None):
     ap.add_argument("--quiet", action="store_true", help="summary only on defects/errors")
     ap.add_argument("--fixture-dir", default=None,
                     help="read pages from local fixture files instead of HTTP "
-                         "(files named {site_key}__{page_key}.html)")
+                         "(files named {netloc-with-dashes}__{page_key}.html, "
+                         "e.g. www-check-mcc-sg__mcc-shopee.html)")
     ap.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
     args = ap.parse_args(argv)
 

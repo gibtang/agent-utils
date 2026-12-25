@@ -157,12 +157,42 @@ class TestVerdicts(unittest.TestCase):
         self.assertEqual(report["sites"][0]["verdict"], "error")
         self.assertEqual(report["sites"][1]["pages"][0]["verdict"], "no_structured_data")
 
-    def test_three_pages_max_per_site(self):
+    def test_config_pages_are_never_truncated(self):
+        # QA Finding 2: the old 3-page cap silently dropped configured pages
+        # (check-mcc /mcc-code/5411 never checked). Config is authoritative.
         pages_cfg = [{"path": f"/p{i}", "expect": []} for i in range(5)]
         sites = [{"key": "a", "name": "a", "base_url": "https://a.test", "pages": pages_cfg}]
         pages = {f"https://a.test/p{i}": "<html></html>" for i in range(5)}
         report, _ = sdc.run_check(sites, fetcher=fake_fetch(pages))
-        self.assertEqual(len(report["sites"][0]["pages"]), sdc.MAX_PAGES_PER_SITE)
+        self.assertEqual(len(report["sites"][0]["pages"]), 5)
+
+
+class TestRobots(unittest.TestCase):
+    """QA Finding 1 — the stdlib traps that false-blocked 18/20 live sites."""
+
+    def test_allow_only_group_is_allowed(self):
+        # japan-like's literal robots.txt: CPython drops this group entirely
+        self.assertTrue(sdc.robots_txt_allows("User-Agent: *\nAllow: /", "https://x.test/"))
+
+    def test_disallow_match_blocks(self):
+        robots = "User-Agent: *\nDisallow: /private\nAllow: /"
+        self.assertFalse(sdc.robots_txt_allows(robots, "https://x.test/private/x"))
+        self.assertTrue(sdc.robots_txt_allows(robots, "https://x.test/public"))
+
+    def test_403_error_page_body_fails_open(self):
+        # curl returns rc=0 with the edge's HTML error page — parses to zero
+        # Disallow rules, so the verdict is allow, never disallow-all
+        html403 = "<html><body><h1>403 Forbidden</h1></body></html>"
+        self.assertTrue(sdc.robots_txt_allows(html403, "https://x.test/"))
+
+    def test_unreachable_robots_fails_open(self):
+        def boom(url, timeout=10):
+            raise sdc.FetchError("edge 403")
+        self.assertTrue(sdc.robots_allows("https://x.test", "https://x.test/a", ))
+
+    def test_other_ua_groups_ignored(self):
+        robots = "User-Agent: BadBot\nDisallow: /\n\nUser-Agent: *\nAllow: /"
+        self.assertTrue(sdc.robots_txt_allows(robots, "https://x.test/"))
 
 
 class TestFixtureMode(unittest.TestCase):
