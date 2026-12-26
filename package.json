@@ -28,6 +28,7 @@
     "@next/third-parties": "^16.2.6",
     "ajv": "^8.20.0",
     "firebase": "^12.13.0",
+    "hono": "4.13.7",
     "jose": "^5.9.6",
     "jsonrepair": "^3.9.0",
     "mongoose": "^9.5.0",

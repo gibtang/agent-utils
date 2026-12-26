@@ -48,8 +48,16 @@ export function renderSitemapXml(entries: SitemapEntry[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
+// PR #52 (2026-12-24) added exact /mcp and /mcp/* crawler exclusions.
+// Preserve the pre-2026-12-23 robots contract in the migration PR; the
+// review-gated Hono port PR removes this filter.
+const PORT_MCP_ROBOTS_EXCLUSIONS = false;
+
 export function robotsTxt(): string {
-  return renderRobotsTxt(robotsModule() as RobotsFile);
+  const text = renderRobotsTxt(robotsModule() as RobotsFile);
+  return PORT_MCP_ROBOTS_EXCLUSIONS
+    ? text
+    : text.replace(/^Disallow: \/mcp(?:\$|\/)\r?\n/gm, "");
 }
 
 export function sitemapXml(): string {

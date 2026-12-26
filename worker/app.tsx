@@ -70,7 +70,13 @@ function middlewareExcluded(pathname: string): boolean {
   return MIDDLEWARE_EXCLUDED.some((re) => re.test(pathname));
 }
 
+// PR #52 (2026-12-24) added these headers after the migration baseline.
+// Keep the migration PR on the pre-2026-12-23 contract; the review-gated
+// Hono port PR flips this flag on after the worker cutover.
+const PORT_SEO_AUDIT_2026_12_24 = false;
+
 function withSecurityHeaders(response: Response): Response {
+  if (!PORT_SEO_AUDIT_2026_12_24) return response;
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "SAMEORIGIN");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -224,7 +230,7 @@ async function renderPageResponse(
   return withSecurityHeaders(response);
 }
 
-function renderNotFound(url: URL, headOnly: boolean): Response {
+function renderNotFound(url: URL, headOnly: boolean): Promise<Response> {
   return renderPageResponse(undefined, {}, {}, url, headOnly);
 }
 
