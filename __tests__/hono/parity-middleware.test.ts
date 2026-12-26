@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createHonoApp, type WorkerEnv } from '@/worker/app';
 
 /**
- * Middleware + metadata-route parity, captured from the pre-2026-12-23 baseline:
- * - apex → www 301 without the later PR #52 security headers (matcher exclusions intact)
+ * Middleware + metadata-route parity, including the review-gated Hono port of PR #52:
+ * - apex → www 301 with PR #52 security headers (matcher exclusions intact)
  * - next.config.ts permanent redirects (308, relative Location) evaluated
  *   before the middleware (apex /signup 308s to /docs/v2, probed on prod)
  * - trailing-slash 308 normalization
@@ -20,13 +20,13 @@ function app(env: WorkerEnv = {}) {
 }
 
 describe('middleware parity', () => {
-  it('redirects the apex host to www without post-baseline security headers', async () => {
+  it('redirects the apex host to www with PR #52 security headers', async () => {
     const response = await app().request('https://agent-utils.com/', { headers: { host: 'agent-utils.com' } });
     expect(response.status).toBe(301);
     expect(response.headers.get('location')).toBe('https://www.agent-utils.com/');
-    expect(response.headers.get('x-content-type-options')).toBeNull();
-    expect(response.headers.get('x-frame-options')).toBeNull();
-    expect(response.headers.get('referrer-policy')).toBeNull();
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+    expect(response.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
   });
 
   it('does not redirect the apex host on /api (matcher exclusion)', async () => {
@@ -75,10 +75,10 @@ describe('middleware parity', () => {
     expect(response.headers.get('location')).toBe('/dashboard');
   });
 
-  it('preserves the baseline header contract on v1 and /api responses', async () => {
+  it('applies PR #52 headers to v1 but not excluded /api responses', async () => {
     const v1 = await app().request('https://www.agent-utils.com/v1/tenants', { method: 'GET' });
     expect(v1.status).toBe(405);
-    expect(v1.headers.get('x-frame-options')).toBeNull();
+    expect(v1.headers.get('x-frame-options')).toBe('SAMEORIGIN');
 
     const api = await app().request('https://www.agent-utils.com/api/handoffs');
     expect(api.status).toBe(401);
@@ -101,8 +101,8 @@ describe('metadata routes', () => {
     const body = await response.text();
     expect(body).toContain('User-Agent: *');
     expect(body).toContain('Disallow: /api/');
-    expect(body).not.toContain('Disallow: /mcp$');
-    expect(body).not.toContain('Disallow: /mcp/');
+    expect(body).toContain('Disallow: /mcp$');
+    expect(body).toContain('Disallow: /mcp/');
     expect(body).toContain('Sitemap: https://www.agent-utils.com/sitemap.xml');
   });
 
@@ -153,10 +153,10 @@ describe('assets + 404 boundary', () => {
     expect(html).toContain('Page not found');
   });
 
-  it('answers HEAD on pages without a body', async () => {
+  it('answers HEAD on pages without a body and with PR #52 headers', async () => {
     const response = await app().request('https://www.agent-utils.com/', { method: 'HEAD' });
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('');
-    expect(response.headers.get('x-content-type-options')).toBeNull();
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
   });
 });

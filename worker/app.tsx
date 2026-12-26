@@ -70,10 +70,8 @@ function middlewareExcluded(pathname: string): boolean {
   return MIDDLEWARE_EXCLUDED.some((re) => re.test(pathname));
 }
 
-// PR #52 (2026-12-24) added these headers after the migration baseline.
-// Keep the migration PR on the pre-2026-12-23 contract; the review-gated
-// Hono port PR flips this flag on after the worker cutover.
-const PORT_SEO_AUDIT_2026_12_24 = false;
+// Port of PR #52 (2026-12-24), enabled only in this review-gated Hono PR.
+const PORT_SEO_AUDIT_2026_12_24 = true;
 
 function withSecurityHeaders(response: Response): Response {
   if (!PORT_SEO_AUDIT_2026_12_24) return response;
