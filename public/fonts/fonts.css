@@ -1,0 +1,41 @@
+/* Self-hosted fonts for the Hono worker (baseline used next/font/google,
+ * which serves the same families from /_next/static/media). Variable-weight
+ * latin subsets, swapped in for the hashed next/font assets. The `.variable`
+ * class names from the font shim define the CSS variables the Tailwind
+ * theme and page markup reference. */
+
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/geist-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/fonts/geist-mono-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+.au-font-geist-sans {
+  --font-geist-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+}
+
+.au-font-geist-mono {
+  --font-geist-mono: "Geist Mono", ui-monospace, monospace;
+}
+
+.au-font-jetbrains-mono {
+  --font-jetbrains-mono: "JetBrains Mono", ui-monospace, monospace;
+}

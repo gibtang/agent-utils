@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:hono": "node scripts/build-hono.mjs",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
@@ -27,6 +28,7 @@
     "@next/third-parties": "^16.2.6",
     "ajv": "^8.20.0",
     "firebase": "^12.13.0",
+    "hono": "4.13.7",
     "jose": "^5.9.6",
     "jsonrepair": "^3.9.0",
     "mongoose": "^9.5.0",
@@ -44,7 +46,6 @@
     "zod": "^4.6.4"
   },
   "devDependencies": {
-    "@opennextjs/cloudflare": "^1.20.17",
     "@tailwindcss/postcss": "^4",
     "@types/jsdom": "^28.0.1",
     "@types/node": "^20",

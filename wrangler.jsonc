@@ -1,23 +1,27 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "agent-utils",
-  "main": ".open-next/worker.js",
+  "main": ".hono-dist/worker.mjs",
   "compatibility_date": "2025-05-05",
   "compatibility_flags": [
     "nodejs_compat",
     "global_fetch_strictly_public"
   ],
   "assets": {
-    "directory": ".open-next/assets",
+    "directory": ".hono-dist/assets",
     "binding": "ASSETS"
   },
-  "images": {
-    "binding": "IMAGES"
+  // The OpenNext-only bindings (IMAGES optimizer, WORKER_SELF_REFERENCE
+  // internal call site) are gone: the Hono worker ships no /_next/image
+  // URLs and self-reference calls nothing.
+  // Plain-text runtime vars. Secret values (MONGODB_URI, AWS_*, B2_*,
+  // CRON_SECRET, TELEGRAM_*, GA4_MP_API_SECRET, EMAIL_FROM) stay configured
+  // on the worker via the dashboard — same worker name, so they survive
+  // deploy unchanged.
+  "vars": {
+    // Public Firebase project id; lib/firebase/verify.ts reads it at
+    // runtime (OpenNext inlined NEXT_PUBLIC_FIREBASE_PROJECT_ID at build).
+    "FIREBASE_PROJECT_ID": "agent-utils-39dbd"
   },
-  "services": [
-    {
-      "binding": "WORKER_SELF_REFERENCE",
-      "service": "agent-utils"
-    }
-  ]
+  "keep_vars": true
 }
