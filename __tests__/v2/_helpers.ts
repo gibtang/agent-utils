@@ -101,7 +101,7 @@ export function makeReq(
     init.body = JSON.stringify(opts.body);
   }
   // Must be a real NextRequest: route middleware code reads request.cookies
-  // (analytics consent), which a plain Request does not carry.
+  // (browser analytics cookies), which a plain Request does not carry.
   return new NextRequest(url, init);
 }
 

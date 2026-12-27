@@ -39,9 +39,9 @@ Use event name and landing-page/path dimensions for:
 - `api_key_activated`
 
 Reconcile `api_call_succeeded` against server logs where possible. The event
-is intentionally limited to consented browser calls and coarse resource/method
-labels; API keys, request bodies, email addresses, user IDs, and dynamic path
-segments must not appear in the report or payload.
+is intentionally limited to browser calls with a GA client cookie and coarse
+resource/method labels; API keys, request bodies, email addresses, user IDs,
+and dynamic path segments must not appear in the report or payload.
 
 ## Decision record
 

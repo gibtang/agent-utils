@@ -11,8 +11,6 @@
 export const ACTIVATION_EVENT = 'connection_confirmed';
 /** The first usable API key is the legacy activation milestone for the public tools. */
 export const ACTIVATION_KEY_EVENT = 'api_key_activated';
-const CONSENT_KEY = 'agent_utils_analytics_consent';
-
 declare global {
   interface Window {
     dataLayer?: unknown[];
@@ -27,7 +25,11 @@ export function trackEvent(
   if (typeof window === 'undefined') return;
 
   try {
-    if (window.localStorage.getItem(CONSENT_KEY) !== 'accepted') return;
+    const consentKey = 'agent_utils_analytics_consent';
+    if (
+      document.cookie.split(';').some((cookie) => cookie.trim() === `${consentKey}=declined`)
+      || window.localStorage.getItem(consentKey) === 'declined'
+    ) return;
   } catch {
     return;
   }
