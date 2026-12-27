@@ -1,0 +1,110 @@
+{
+  "generator": "scripts/generate_adversarial_fixtures.py",
+  "regenerate": "python3 scripts/generate_adversarial_fixtures.py",
+  "checker": "scripts/structured-data-check.py",
+  "netloc": "www.check-mcc.sg",
+  "loaderNaming": "www-check-mcc-sg__{page_key}.html",
+  "rounds": [
+    {
+      "id": "A",
+      "dir": "base",
+      "pages": {
+        "home": {
+          "verdict": "pass",
+          "defects": []
+        },
+        "mcc-shopee": {
+          "verdict": "pass",
+          "defects": []
+        },
+        "mcc-airbnb": {
+          "verdict": "pass",
+          "defects": []
+        },
+        "mcc-code-5411": {
+          "verdict": "pass",
+          "defects": []
+        }
+      },
+      "exitCode": 0,
+      "quiet": "silent"
+    },
+    {
+      "id": "B",
+      "dir": "round-b-duplicate-entity",
+      "pages": {
+        "home": {
+          "verdict": "defects",
+          "defects": [
+            "duplicate-entity"
+          ]
+        }
+      },
+      "exitCode": 1
+    },
+    {
+      "id": "C",
+      "dir": "round-c-ghost-breadcrumb",
+      "pages": {
+        "mcc-shopee": {
+          "verdict": "defects",
+          "defects": [
+            "breadcrumb-label-mismatch",
+            "breadcrumb-url-mismatch",
+            "breadcrumb-label-mismatch",
+            "breadcrumb-url-mismatch"
+          ]
+        }
+      },
+      "exitCode": 1
+    },
+    {
+      "id": "D",
+      "dir": "round-d-unescaped-markup",
+      "pages": {
+        "home": {
+          "verdict": "defects",
+          "defects": [
+            "unescaped-markup",
+            "invalid-json",
+            "missing-expected-type"
+          ]
+        }
+      },
+      "exitCode": 1
+    },
+    {
+      "id": "E",
+      "dir": "round-e-faq-not-visible",
+      "pages": {
+        "mcc-code-5411": {
+          "verdict": "defects",
+          "defects": [
+            "faq-not-visible"
+          ]
+        }
+      },
+      "exitCode": 1
+    },
+    {
+      "id": "F",
+      "dir": "round-f-missing-json-ld",
+      "pages": {
+        "mcc-code-5411": {
+          "verdict": "defects",
+          "defects": [
+            "missing-json-ld"
+          ]
+        }
+      },
+      "exitCode": 1
+    },
+    {
+      "id": "P",
+      "dir": null,
+      "desc": "one fetch-error site + one defect site (round B home) in one config",
+      "exitCode": 2,
+      "note": "errors take precedence over defects; both sites' findings stay in the report"
+    }
+  ]
+}
