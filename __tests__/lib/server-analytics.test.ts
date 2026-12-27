@@ -12,7 +12,8 @@ describe('server API success analytics', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('does not emit for requests without explicit consent', async () => {
+
+  it('does not emit when a visitor has previously declined analytics', async () => {
     process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID = 'G-TEST';
     process.env.GA4_MP_API_SECRET = 'secret';
     const fetchMock = vi.fn();
@@ -20,7 +21,9 @@ describe('server API success analytics', () => {
 
     await emitApiCallSucceeded(
       new NextRequest('https://agent-utils.test/app/v1/audit', {
-        headers: { cookie: '_ga=GA1.1.123.456' },
+        headers: {
+          cookie: 'agent_utils_analytics_consent=declined; _ga=GA1.1.123.456',
+        },
       }),
       200,
     );
@@ -28,7 +31,7 @@ describe('server API success analytics', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('emits a coarse, consented event without dynamic path data', async () => {
+  it('emits a coarse event without a consent cookie or dynamic path data', async () => {
     process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID = 'G-TEST';
     process.env.GA4_MP_API_SECRET = 'secret';
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
@@ -37,7 +40,7 @@ describe('server API success analytics', () => {
     await emitApiCallSucceeded(
       new NextRequest('https://agent-utils.test/app/v1/audit/customer-secret-id', {
         headers: {
-          cookie: 'agent_utils_analytics_consent=accepted; _ga=GA1.1.123.456',
+          cookie: '_ga=GA1.1.123.456',
         },
       }),
       201,

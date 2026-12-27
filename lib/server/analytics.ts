@@ -1,8 +1,6 @@
 import type { NextRequest } from 'next/server';
 
 const GA4_ENDPOINT = 'https://www.google-analytics.com/mp/collect';
-const CONSENT_COOKIE = 'agent_utils_analytics_consent';
-
 /** Read GA4's first-party client id without accepting arbitrary identifiers. */
 function getGaClientId(request: NextRequest): string | null {
   const value = request.cookies.get('_ga')?.value;
@@ -21,15 +19,15 @@ function getApiResource(request: NextRequest): string {
 }
 
 /**
- * Best-effort server-side success measurement for consented browser calls.
- * API-key clients and requests without consent, a GA client id, or the
- * optional Measurement Protocol configuration are deliberately ignored.
+ * Best-effort server-side success measurement for browser calls with a GA
+ * client id and the optional Measurement Protocol configuration. API-key
+ * clients and requests without a browser client identifier are ignored.
  */
 export async function emitApiCallSucceeded(
   request: NextRequest,
   responseStatus: number,
 ): Promise<void> {
-  if (request.cookies.get(CONSENT_COOKIE)?.value !== 'accepted') return;
+  if (request.cookies.get('agent_utils_analytics_consent')?.value === 'declined') return;
 
   const measurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
   const apiSecret = process.env.GA4_MP_API_SECRET;
