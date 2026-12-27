@@ -214,7 +214,10 @@ class TestFixtureMode(unittest.TestCase):
             p = urllib.parse.urlparse(url)
             key = p.netloc.split(":")[0].replace(".", "-")
             return url, (FIXTURES / f"{key}__{sdc.page_key(p.path)}.html").read_text(errors="replace")
-        report, code = sdc.run_check([site], fetcher=fetcher)
+        # robots_checker stubbed: the fixture fetcher serves pages only, and the
+        # live robots.txt lookup is env-dependent (blocked the checker on CI).
+        report, code = sdc.run_check([site], fetcher=fetcher,
+                                     robots_checker=lambda base, url: True)
         self.assertEqual(code, 0)
         self.assertEqual(report["sites"][0]["pages"][0]["verdict"], "pass")
 
