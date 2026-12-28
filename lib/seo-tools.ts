@@ -22,6 +22,13 @@ export interface ToolSEO {
   relatedTools: string[];
   /** Optional search-intent FAQ rendered with FAQPage structured data. */
   faq?: { question: string; answer: string }[];
+  /** Long-form topical sections rendered before the FAQ (query-family content). */
+  deepSections?: {
+    heading: string;
+    body: string;
+    bullets?: string[];
+    link?: { href: string; label: string };
+  }[];
 }
 
 export const tools: ToolSEO[] = [
@@ -111,6 +118,41 @@ assert resp.status_code == 200`,
       { title: 'Access logging', description: 'Log every time an agent reads or writes sensitive data for compliance evidence' },
       { title: 'Incident reconstruction', description: 'Replay the sequence of agent actions around an outage or bad outcome by time range' },
       { title: 'Cost & usage tracking', description: 'Stamp token spend and model calls per agent run for billing and attribution' },
+    ],
+    deepSections: [
+      {
+        heading: 'Decision logging for AI agents',
+        body:
+          'Every consequential agent action should produce an immutable decision record: what the agent did, the inputs it saw (or a hash of them), the model and prompt version that produced the choice, and the rationale. AgentUtils turns that into a single POST /v1/audit call — entries are append-only, server-timestamped, and chained with SHA-256 hashes, so the decision log cannot be quietly rewritten after the fact.',
+        bullets: [
+          'Log the decision rationale, not just the action — reviewers ask "why", not only "what".',
+          'Stamp model, prompt version, and agent id so every decision is attributable to a specific configuration.',
+          'Pair with the human checkpoint so approvals and the decisions they gated live in one trail.',
+        ],
+        link: { href: '/tools/checkpoint', label: 'Add human approval gates →' },
+      },
+      {
+        heading: 'Deterministic replay of agent decisions',
+        body:
+          'Because every entry is server-timestamped and append-only, the audit trail replays in exactly the order events happened — the foundation for deterministic replay of AI agent actions during incident review. Filter by time range or request_id, walk the chain from the start of the segment, and reconstruct the full sequence of decisions, approvals, and outcomes without trusting client-side logs.',
+        bullets: [
+          'Include request_id on entries that belong to one run so a replay cuts exactly at run boundaries.',
+          'Replay checkpointed actions against the approval trail to see who authorized what, and when.',
+          'Export a segment and verify its chain hash on the public verifier — no API key needed.',
+        ],
+        link: { href: '/docs/audit-log', label: 'Read the audit log docs →' },
+      },
+      {
+        heading: 'Compliance evidence: SOC 2, HIPAA, and the EU AI Act',
+        body:
+          'Regulated reviews ask for evidence that an automated system acted, when it acted, and on whose authority. Immutable logging for AI agent decisions supplies that evidence by default: server-applied timestamps, append-only storage, approval trails for human-gated actions, and a tamper-evident hash chain you can put in front of an auditor.',
+        bullets: [
+          'Entries stay queryable per agent, action, and time range for retention and audit sampling.',
+          'The embeddable audit badge lets you publish a verified-trail statement on your own site.',
+          'Human-oversight evidence pairs with Checkpoint for EU AI Act human-oversight workflows.',
+        ],
+        link: { href: '/verify', label: 'Verify an audit segment — free, no key →' },
+      },
     ],
     codeExample: {
       curl: `curl -X POST https://www.agent-utils.com/v1/audit \\

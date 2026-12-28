@@ -78,6 +78,16 @@ export default function ToolDocPageView({ page }: { page: ToolDocPage }) {
     request_shape: page.requestShape,
     agent_workflows: page.agentWorkflows,
     failure_modes: page.failureModes,
+    ...(page.deepSections
+      ? {
+          deep_sections: page.deepSections.map((section) => ({
+            heading: section.heading,
+            body: section.body,
+            bullets: section.bullets ?? [],
+            link: section.link?.href,
+          })),
+        }
+      : {}),
   };
 
   return (
@@ -185,6 +195,30 @@ export default function ToolDocPageView({ page }: { page: ToolDocPage }) {
           ))}
         </ul>
       </section>
+
+      {page.deepSections?.map((section) => (
+        <section key={section.heading} className="mt-10">
+          <h2 className="text-xl font-semibold text-zinc-50">{section.heading}</h2>
+          <p className="mt-3 leading-relaxed text-zinc-300">{section.body}</p>
+          {section.bullets?.length ? (
+            <ul className="mt-3 space-y-2 text-zinc-300">
+              {section.bullets.map((bullet) => (
+                <li key={bullet} className="flex gap-3">
+                  <span className="text-primary-container">•</span>
+                  <span>{bullet}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {section.link ? (
+            <div className="mt-4">
+              <Link href={section.link.href} className="text-zinc-100 underline hover:text-white">
+                {section.link.label}
+              </Link>
+            </div>
+          ) : null}
+        </section>
+      ))}
 
       {page.verifySection && (
         <section className="mt-10">
