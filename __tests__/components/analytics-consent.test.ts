@@ -59,11 +59,23 @@ describe('analytics bootstrap', () => {
     expect(container.textContent).not.toContain('Accept analytics');
     expect(document.querySelector<HTMLScriptElement>('script[data-agent-utils-ga]')?.src)
       .toBe('https://www.googletagmanager.com/gtag/js?id=G-TEST');
-    expect(window.dataLayer).toContainEqual(['config', 'G-TEST', {
-      anonymize_ip: true,
-      send_page_view: false,
-    }]);
-    expect(window.dataLayer).toContainEqual(['event', 'page_view', { page_path: '/' }]);
+    // gtag.js only processes commands queued as the official snippet's
+    // `arguments` object, so the queue holds arguments-form entries.
+    expect(window.dataLayer).toContainEqual(expect.objectContaining({
+      0: 'consent',
+      1: 'default',
+      2: { analytics_storage: 'granted', ad_storage: 'granted' },
+    }));
+    expect(window.dataLayer).toContainEqual(expect.objectContaining({
+      0: 'config',
+      1: 'G-TEST',
+      2: { anonymize_ip: true, send_page_view: false },
+    }));
+    expect(window.dataLayer).toContainEqual(expect.objectContaining({
+      0: 'event',
+      1: 'page_view',
+      2: { page_path: '/' },
+    }));
   });
 
   it('does not send client events after a visitor declines analytics', () => {
@@ -140,10 +152,10 @@ describe('analytics bootstrap', () => {
       root?.render(createElement(AnalyticsConsent));
     });
 
-    expect(window.dataLayer).toContainEqual([
-      'event',
-      'page_view',
-      { page_path: '/h/[handoffId]' },
-    ]);
+    expect(window.dataLayer).toContainEqual(expect.objectContaining({
+      0: 'event',
+      1: 'page_view',
+      2: { page_path: '/h/[handoffId]' },
+    }));
   });
 });
