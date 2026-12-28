@@ -12,7 +12,7 @@
  *      .hono-dist/assets.
  * Output is consumed by wrangler.jsonc (`wrangler deploy`).
  */
-import { existsSync, mkdirSync, rmSync, cpSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -179,7 +179,16 @@ if (existsSync(publicDir)) {
   }
 }
 mkdirSync(path.join(assetsDir, "hono"), { recursive: true });
-cpSync(path.join(webDir, "app", "globals.css"), path.join(assetsDir, "globals.css"));
+// app/globals.css must be COMPILED: the raw source starts with
+// `@import "tailwindcss"`, which a browser resolves as a same-origin request
+// (/tailwindcss → 404). The next build used to run PostCSS; since the Hono
+// build replaced it, compile here or production ships an unstyled page.
+const { default: postcss } = await import("postcss");
+const { default: tailwindPostcss } = await import("@tailwindcss/postcss");
+const globalsCssPath = path.join(webDir, "app", "globals.css");
+const compiled = await postcss([tailwindPostcss()]).process(readFileSync(globalsCssPath, "utf8"), { from: globalsCssPath });
+for (const warning of compiled.warnings()) console.warn(`globals.css: ${warning}`);
+writeFileSync(path.join(assetsDir, "globals.css"), compiled.css);
 // app/favicon.ico is a Next metadata file served at /favicon.ico.
 cpSync(path.join(webDir, "app", "favicon.ico"), path.join(assetsDir, "favicon.ico"));
 

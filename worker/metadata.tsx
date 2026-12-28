@@ -1,4 +1,4 @@
-import { renderToStaticMarkup } from "react-dom/server.browser";
+import { renderToReadableStream } from "react-dom/server.browser";
 import type { ReactNode } from "react";
 import type { MetadataFactory } from "./route-types";
 import type { MetadataLike } from "./route-types";
@@ -196,16 +196,35 @@ export async function resolveMetadata(meta: MetadataLike | MetadataFactory | und
   return meta;
 }
 
+/** Renders a React tree to markup with the hydration-aware Fizz renderer.
+ * Fizz emits `<!-- -->` separators between adjacent text children so the
+ * browser's DOM text nodes match the client tree exactly;
+ * renderToStaticMarkup omits them, which made hydration fail on every page
+ * (React error #418 — the server HTML was discarded, client effects never
+ * ran, and the GA4 tag never loaded). */
+async function renderBodyMarkup(bodyTree: ReactNode): Promise<string> {
+  const stream = await renderToReadableStream(<>{bodyTree}</>);
+  const decoder = new TextDecoder();
+  const reader = stream.getReader();
+  let body = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    body += decoder.decode(value, { stream: true });
+  }
+  return body + decoder.decode();
+}
+
 /** Renders the full document (root layout chrome + page tree). Island
  * hydration scripts live in <head> (module scripts execute after parsing,
  * so document.body is ready) — the hydration root (document.body) must
  * contain exactly the server-rendered body children. */
-export function renderDocument(meta: HeadMeta, htmlClassName: string, bodyTree: ReactNode, bodyClassName: string, islandScripts: string[]): string {
+export async function renderDocument(meta: HeadMeta, htmlClassName: string, bodyTree: ReactNode, bodyClassName: string, islandScripts: string[]): Promise<string> {
   const head = serializeTags(meta.tags) + islandScripts.join("");
-  const body = renderToStaticMarkup(<>{bodyTree}</>);
+  const body = await renderBodyMarkup(bodyTree);
   return `<!DOCTYPE html><html lang="en" class="${htmlClassName}"><head>${head}</head><body class="${bodyClassName}">${body}</body></html>`;
 }
 
 // react-dom/server import keeps the JSX runtime resolved for renderDocument's
 // fragment; the expression below must not be tree-shaken.
-void renderToStaticMarkup;
+void renderToReadableStream;

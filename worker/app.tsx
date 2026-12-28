@@ -181,10 +181,11 @@ async function renderPageResponse(
     islandPayload = { pageId, props: { params, searchParams } };
   } else {
     // Async server components (async function pages: server-data pages)
-    // cannot use hooks; awaiting them outside the legacy static renderer is
-    // required (renderToStaticMarkup does not support async components).
-    // Sync components — including hook-using client pages — render as
-    // elements inside the renderer.
+    // cannot use hooks; awaiting them outside the document renderer keeps
+    // the page tree fully resolved before markup is produced (required by
+    // the legacy static renderer and kept for parity). Sync components —
+    // including hook-using client pages — render as elements inside the
+    // renderer.
     if (entry.page.constructor.name === "AsyncFunction") {
       pageElement = (await (entry.page as (p: PageProps) => Promise<React.ReactNode>)({
         params: Promise.resolve(params),
@@ -207,7 +208,7 @@ async function renderPageResponse(
   );
   let html: string;
   try {
-    html = renderDocument(headMeta, HTML_CLASS_NAME, tree, BODY_CLASS_NAME, islandPayload ? [islandScript(islandPayload)] : []);
+    html = await renderDocument(headMeta, HTML_CLASS_NAME, tree, BODY_CLASS_NAME, islandPayload ? [islandScript(islandPayload)] : []);
   } catch (error) {
     if (isNextNotFoundError(error)) {
       return renderNotFound(url, headOnly);
