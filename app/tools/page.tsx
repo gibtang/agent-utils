@@ -68,16 +68,25 @@ export default function ToolsPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {tools.map((tool) => (
-            <Link
+            <div
               key={tool.slug}
-              href={`/tools/${tool.slug}`}
-              className="rounded-xl border border-zinc-800 p-6 hover:border-zinc-600 transition-colors block group"
+              className="rounded-xl border border-zinc-800 p-6 hover:border-zinc-600 transition-colors group"
             >
-              <div className="text-3xl mb-3">{tool.icon}</div>
-              <h2 className="text-xl font-semibold text-zinc-100 group-hover:text-white">{tool.name}</h2>
-              <p className="mt-2 text-sm text-zinc-400">{tool.tagline}</p>
-              <p className="mt-4 text-xs text-zinc-600 font-mono">{tool.apiEndpoint}</p>
-            </Link>
+              <Link href={`/tools/${tool.slug}`} className="block">
+                <div className="text-3xl mb-3">{tool.icon}</div>
+                <h2 className="text-xl font-semibold text-zinc-100 group-hover:text-white">{tool.name}</h2>
+                <p className="mt-2 text-sm text-zinc-400">{tool.tagline}</p>
+                <p className="mt-4 text-xs text-zinc-600 font-mono">{tool.apiEndpoint}</p>
+              </Link>
+              {tool.docsUrl ? (
+                <Link
+                  href={tool.docsUrl}
+                  className="mt-3 inline-block text-xs text-zinc-500 underline hover:text-zinc-300"
+                >
+                  Guide: decision logging, replay & compliance →
+                </Link>
+              ) : null}
+            </div>
           ))}
         </div>
 

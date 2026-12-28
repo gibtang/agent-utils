@@ -11,7 +11,7 @@ import TermsPage from "../../app/terms/page";
 import HumanInTheLoopPage from "../../app/human-in-the-loop/page";
 import VerifyPage from "../../app/verify/page";
 import ToolsIndexPage from "../../app/tools/page";
-import ToolPage from "../../app/tools/[slug]/page";
+import { ToolPageContent } from "../../app/tools/[slug]/page";
 import ConverterPage from "../../app/tools/converter/page";
 import CronBuilderPage from "../../app/tools/cron-builder/page";
 import DocsPage from "../../app/docs/page";
@@ -69,7 +69,9 @@ const PAGES: Record<string, (props: PagePropsLike) => ReactNode> = {
   "/human-in-the-loop": () => <HumanInTheLoopPage />,
   "/verify": () => <VerifyPage />,
   "/tools": () => <ToolsIndexPage />,
-  "/tools/[slug]": (props) => <ToolPage params={Promise.resolve(props.params ?? {}) as never} />,
+  "/tools/[slug]": (props) => (
+    <ToolPageContent slug={(props.params as { slug?: string } | undefined)?.slug ?? ""} />
+  ),
   "/tools/converter": () => <ConverterPage />,
   "/tools/cron-builder": () => <CronBuilderPage />,
   "/docs": () => <DocsPage />,
@@ -118,7 +120,7 @@ if (script) {
   const pageId = script.dataset.auIsland ?? "";
   let props: PagePropsLike = {};
   try {
-    props = JSON.parse(script.dataset.auProps ?? "{}") as PagePropsLike;
+    props = (JSON.parse(script.dataset.auProps ?? "{}") as PagePropsLike) ?? {};
   } catch {
     props = {};
   }

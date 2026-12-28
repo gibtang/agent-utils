@@ -103,6 +103,17 @@ function FaqSchema({ tool }: { tool: ToolSEO }) {
 
 export default async function ToolPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  return <ToolPageContent slug={slug} />;
+}
+
+/**
+ * The tool page body as a SYNC component: the module doubles as the client
+ * island for /tools/[slug], and async function components cannot render in
+ * client React — hydration crashed (React #482) and wiped every tool page
+ * after load. The islands bootstrap renders this directly with the resolved
+ * slug (same pattern as the /h/[id] leaf island).
+ */
+export function ToolPageContent({ slug }: { slug: string }) {
   const tool = getToolBySlug(slug);
   if (!tool) notFound();
 
@@ -207,6 +218,31 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
             ))}
           </div>
         </section>
+
+        {/* Long-form topical sections */}
+        {tool.deepSections?.map((section) => (
+          <section key={section.heading} className="mt-12">
+            <h2 className="text-2xl font-semibold mb-4">{section.heading}</h2>
+            <p className="text-zinc-400 leading-relaxed">{section.body}</p>
+            {section.bullets?.length ? (
+              <ul className="mt-4 space-y-2">
+                {section.bullets.map((bullet) => (
+                  <li key={bullet} className="flex gap-3 text-zinc-300">
+                    <span className="text-primary-container">•</span>
+                    <span>{bullet}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {section.link ? (
+              <div className="mt-4">
+                <Link href={section.link.href} className="text-zinc-100 underline hover:text-white">
+                  {section.link.label}
+                </Link>
+              </div>
+            ) : null}
+          </section>
+        ))}
 
         {slug === 'audit-log' && (
           <section className="mt-12 rounded-lg border border-zinc-800 bg-zinc-950/60 p-6">

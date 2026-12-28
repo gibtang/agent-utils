@@ -174,7 +174,9 @@ const checkpoint = await fetch("https://www.agent-utils.com/v1/checkpoints", {
             <li>
               <strong>Audit:</strong> the agent appends the decision and outcome to the{' '}
               <Link href="/tools/audit-log" className="text-zinc-100 underline hover:text-white">audit trail</Link>, giving
-              reviewers an immutable, server-timestamped record of the approval and the action.
+              reviewers an immutable, server-timestamped record of the approval and the action. The{' '}
+              <Link href="/docs/audit-log" className="text-zinc-100 underline hover:text-white">audit log guide</Link> covers
+              decision logging, deterministic replay, and turning the trail into compliance evidence.
             </li>
             <li>
               <strong>Retry:</strong> if the resume callback ever fails to deliver, the resolution lands in the{' '}
@@ -194,7 +196,9 @@ const checkpoint = await fetch("https://www.agent-utils.com/v1/checkpoints", {
               <h3 className="font-semibold mb-2">🇪🇺 EU AI Act compliance</h3>
               <p className="text-sm text-zinc-400">
                 The EU AI Act mandates human oversight for high-risk AI systems. Checkpoint gives you
-                auditable approval logs out of the box.
+                auditable approval logs out of the box. Pair them with the{' '}
+                <Link href="/docs/audit-log" className="text-zinc-100 underline hover:text-white">immutable AI agent audit trail</Link>{' '}
+                for the evidence reviewers and regulators ask for.
               </p>
             </div>
             <div className="rounded-lg border border-zinc-800 p-6">

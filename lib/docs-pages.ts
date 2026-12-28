@@ -18,6 +18,13 @@ export interface ToolDocPage {
   codeExamples: ToolSEO['codeExample'];
   failureModes: string[];
   relatedSlugs: string[];
+  /** Long-form topical sections rendered after failure modes (query-family content). */
+  deepSections?: {
+    heading: string;
+    body: string;
+    bullets?: string[];
+    link?: { href: string; label: string };
+  }[];
   /** Free-tool section rendered near the end (audit-log: /verify + badge). */
   verifySection?: {
     title: string;
@@ -107,6 +114,41 @@ export const toolDocPages: ToolDocPage[] = [
       'Do not treat the log as mutable state; entries are append-only by design.',
       'If metadata is missing, the record is still stored but may be less useful later.',
       'Sensitive fields should be redacted before logging.',
+    ],
+    deepSections: [
+      {
+        heading: 'Decision logging for AI agents',
+        body:
+          'A decision record is only useful if it cannot change after the fact. The audit endpoint appends each decision as an immutable, server-timestamped entry: the action, the metadata that explains it (inputs or their hash, model and prompt version, agent id, request id), and the approval it may have been gated by. Entries chain with SHA-256 hashes (chain_hash over the previous entry), so a decision log exported for review proves it was never rewritten.',
+        bullets: [
+          'Write the decision before the side effect, then append the outcome with the same request_id.',
+          'Record the rationale and the configuration (model, prompt version) that produced it.',
+          'Gate risky actions with the human checkpoint so approvals and decisions share one trail.',
+        ],
+        link: { href: '/docs/checkpoint', label: 'Human-in-the-loop approvals →' },
+      },
+      {
+        heading: 'Deterministic replay from the audit trail',
+        body:
+          'Replay is deterministic because the log is ordered by server timestamps and entries are immutable: filter the trail by agent, action, or time range, walk it from the first chained entry, and you get the exact sequence of decisions, approvals, and outcomes as they happened. Export the segment and verify its hash chain with the public verifier so a replay can be shown to rest on untampered records.',
+        bullets: [
+          'Use request_id to cut a replay exactly at the boundaries of one agent run.',
+          'Compare checkpoint approval records against the actions they authorized.',
+          'Hand the exported segment to anyone — chain verification is public and keyless.',
+        ],
+        link: { href: '/verify', label: 'The free chain verifier →' },
+      },
+      {
+        heading: 'Compliance evidence: SOC 2, HIPAA, and the EU AI Act',
+        body:
+          'Auditors and regulators ask three questions about an automated system: what did it do, when, and on whose authority. Immutable logging for AI agent decisions answers all three by default — server-applied timestamps prove when, append-only storage proves nothing was edited, and approval trails prove authority. The tamper-evident chain turns the raw log into evidence you can present, and the embeddable badge publishes a verified-trail statement externally.',
+        bullets: [
+          'Retention-friendly query shapes: per agent, per action, per time range.',
+          'Server timestamps are applied at write time — client clocks never decide the order of record.',
+          'Approval trails from Checkpoint cover the human-oversight evidence regulators ask for.',
+        ],
+        link: { href: '/tools/audit-log', label: 'The audit log tool page →' },
+      },
     ],
     verifySection: {
       title: 'Public verification & the embeddable badge',

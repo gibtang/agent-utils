@@ -149,8 +149,17 @@ async function assetResponse(c: AppContext, env: WorkerEnv): Promise<Response | 
 
 type IslandPayload = { pageId: string; props?: unknown };
 
+/** HTML attribute values need entity escaping: a raw `"` (e.g. every quote
+ * inside the props JSON) terminates the attribute, so the browser only ever
+ * saw the first two characters of data-au-props, JSON.parse failed, and
+ * every props-dependent island hydrated with empty params (tool pages,
+ * /c/[id], /h/[id] wiped to not-found after load). */
+function htmlAttrEscape(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 function islandScript(payload: IslandPayload): string {
-  return `<script type="module" src="/hono/main.js" data-au-island="${JSON.stringify(payload.pageId).slice(1, -1)}" data-au-props="${JSON.stringify(JSON.stringify(payload.props ?? null)).slice(1, -1)}"></script>`;
+  return `<script type="module" src="/hono/main.js" data-au-island="${htmlAttrEscape(JSON.stringify(payload.pageId))}" data-au-props="${htmlAttrEscape(JSON.stringify(payload.props ?? null))}"></script>`;
 }
 
 /** Server render of one page route (page + layouts + root chrome), or null
