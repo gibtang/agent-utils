@@ -159,7 +159,10 @@ function htmlAttrEscape(value: string): string {
 }
 
 function islandScript(payload: IslandPayload): string {
-  return `<script type="module" src="/hono/main.js" data-au-island="${htmlAttrEscape(JSON.stringify(payload.pageId))}" data-au-props="${htmlAttrEscape(JSON.stringify(payload.props ?? null))}"></script>`;
+  // pageId is a plain route string — JSON.stringify would wrap it in quotes
+  // that then leak through the attribute and break the client's PAGES lookup
+  // (hydration silently never started). Props stay valid JSON, escaped.
+  return `<script type="module" src="/hono/main.js" data-au-island="${htmlAttrEscape(payload.pageId)}" data-au-props="${htmlAttrEscape(JSON.stringify(payload.props ?? null))}"></script>`;
 }
 
 /** Server render of one page route (page + layouts + root chrome), or null
